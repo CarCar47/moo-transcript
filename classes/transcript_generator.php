@@ -1173,7 +1173,14 @@ class gradereport_transcript_generator {
                 $course = $coursedata->course;
 
                 $gradepoints = $this->gradecalculator->letter_to_gpa($coursedata->gradeletter ?? '', $this->school->id);
-                $qualitypoints = $gradepoints * $mapping->credits;
+                if ($gradepoints === null) {
+                    // Excluded grade (W, I, WF, N/A, etc.) — no quality points.
+                    $qualitypoints = null;
+                    $qpdisplay = 'N/A';
+                } else {
+                    $qualitypoints = $gradepoints * $mapping->credits;
+                    $qpdisplay = number_format($qualitypoints, 2);
+                }
 
                 $coursename = htmlspecialchars($course->shortname . ' - ' . $course->fullname);
 
@@ -1181,11 +1188,13 @@ class gradereport_transcript_generator {
                 $html .= '<td align="left">' . $coursename . '</td>';
                 $html .= '<td align="center">' . htmlspecialchars($coursedata->gradeletter ?? 'N/A') . '</td>';
                 $html .= '<td align="center">' . number_format($mapping->credits, 1) . '</td>';
-                $html .= '<td align="center">' . number_format($qualitypoints, 2) . '</td>';
+                $html .= '<td align="center">' . $qpdisplay . '</td>';
                 $html .= '</tr>';
 
                 $institutionaltotalcredits += $mapping->credits;
-                $institutionaltotalpoints += $qualitypoints;
+                if ($qualitypoints !== null) {
+                    $institutionaltotalpoints += $qualitypoints;
+                }
             }
 
             // Institutional credits subtotal.

@@ -50,7 +50,7 @@ class gradereport_transcript_grade_calculator {
      */
     public function letter_to_gpa($letter, $schoolid = null) {
         if (empty($letter)) {
-            return 0.0;
+            return null; // NULL = no grade (not same as F = 0.0).
         }
 
         // Clean up the letter grade (remove whitespace, convert to uppercase).
@@ -58,7 +58,8 @@ class gradereport_transcript_grade_calculator {
 
         // Remove transfer symbol if present (e.g., "B(T)" -> "B", "A T" -> "A").
         $letter = preg_replace('/\([A-Z]+\)$/', '', $letter); // Remove (T), (TR), etc. at end.
-        $letter = trim(str_replace(['T', 'TR'], '', $letter)); // Legacy format support.
+        $letter = preg_replace('/[- ]?T(?:R)?$/i', '', $letter); // Remove T or TR suffix at end only.
+        $letter = trim($letter);
 
         // Load custom grade scale from database if schoolid provided.
         if ($schoolid !== null) {
@@ -76,7 +77,7 @@ class gradereport_transcript_grade_calculator {
         }
 
         // Handle special cases (incomplete, withdrawn, etc.) - fallback for schools without custom scales.
-        $nongrades = ['W', 'WD', 'I', 'IP', 'N/A', 'NA', 'P', 'NP', 'CR', 'NC'];
+        $nongrades = ['W', 'WD', 'WF', 'I', 'IP', 'N/A', 'NA', 'P', 'NP', 'CR', 'NC'];
         if (in_array($letter, $nongrades)) {
             return null; // These don't count toward GPA.
         }
@@ -175,6 +176,10 @@ class gradereport_transcript_grade_calculator {
         $totalpoints = 0.0;
         $totalweight = 0.0;
 
+        // Track for simple (unweighted) average fallback when weights are all 0.
+        $validgradecount = 0;
+        $simpletotal = 0.0;
+
         foreach ($coursedata as $course) {
             // AACRAO Standard: Exclude transfer credits from institutional GPA calculation.
             if (isset($course->istransfer) && $course->istransfer === true) {
@@ -200,6 +205,10 @@ class gradereport_transcript_grade_calculator {
                 continue;  // Non-F zero grades don't count.
             }
 
+            // This is a valid grade for GPA — track for simple average fallback.
+            $validgradecount++;
+            $simpletotal += $gradepoints;
+
             // Determine weight based on field.
             $weight = 0.0;
 
@@ -218,19 +227,21 @@ class gradereport_transcript_grade_calculator {
                 }
             }
 
-            // Skip if no weight.
-            if ($weight <= 0) {
-                continue;
+            // Accumulate weighted totals if weight is positive.
+            if ($weight > 0) {
+                $totalpoints += ($gradepoints * $weight);
+                $totalweight += $weight;
             }
-
-            // Add to totals.
-            $totalpoints += ($gradepoints * $weight);
-            $totalweight += $weight;
         }
 
-        // Calculate GPA.
+        // Primary: Use weighted GPA when weights are available.
         if ($totalweight > 0) {
             return $totalpoints / $totalweight;
+        }
+
+        // Fallback: Simple (unweighted) average when weights are all 0 but valid grades exist.
+        if ($validgradecount > 0) {
+            return $simpletotal / $validgradecount;
         }
 
         return 0.0;
@@ -267,6 +278,9 @@ class gradereport_transcript_grade_calculator {
      */
     public function calculate_quality_points($gradeletter, $weight, $schoolid = null) {
         $gradepoints = $this->letter_to_gpa($gradeletter, $schoolid);
+        if ($gradepoints === null) {
+            return null; // Grade excluded from GPA — propagate NULL.
+        }
         return $gradepoints * $weight;
     }
 
