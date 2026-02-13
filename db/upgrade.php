@@ -538,7 +538,7 @@ function xmldb_gradereport_transcript_upgrade($oldversion) {
         $table = new xmldb_table('gradereport_transcript_policies');
 
         // Step 1: Add 'title' field.
-        $field = new xmldb_field('title', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, '', 'policytype');
+        $field = new xmldb_field('title', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null, 'policytype');
         if (!$dbman->field_exists($table, $field)) {
             $dbman->add_field($table, $field);
         }
