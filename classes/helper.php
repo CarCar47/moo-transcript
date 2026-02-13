@@ -158,7 +158,8 @@ class helper {
 
         $where = empty($conditions) ? '1=1' : implode(' AND ', $conditions);
 
-        $sql = "SELECT r.*, u.firstname, u.lastname, u.email, p.name as programname
+        $userfields = \core_user\fields::for_name()->get_sql('u', false, '', '', false);
+        $sql = "SELECT r.*, {$userfields->selects}, u.email, p.name as programname
                 FROM {gradereport_transcript_requests} r
                 JOIN {user} u ON u.id = r.userid
                 JOIN {gradereport_transcript_programs} p ON p.id = r.programid

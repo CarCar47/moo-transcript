@@ -77,8 +77,10 @@ if (!empty($search) && empty($userid)) {
     $searchsql = $DB->sql_like('CONCAT(firstname, \' \', lastname, \' \', email)', ':search', false, false);
     $searchparam = '%' . $DB->sql_like_escape($search) . '%';
 
+    $namefields = \core_user\fields::for_name()->get_required_fields();
+    $userfieldlist = 'id, ' . implode(', ', $namefields) . ', email, username';
     $students = $DB->get_records_sql(
-        "SELECT id, firstname, lastname, email, username
+        "SELECT $userfieldlist
            FROM {user}
           WHERE deleted = 0 AND suspended = 0 AND $searchsql
        ORDER BY lastname ASC, firstname ASC",

@@ -88,8 +88,9 @@ if (!empty($code)) {
 
     if ($record) {
         // Valid code found - fetch related data.
-        $user = $DB->get_record('user', ['id' => $record->userid], 'id, firstname, lastname');
-        $program = $DB->get_record('gradereport_transcript_programs', ['id' => $record->programid], 'id, name');
+        $namefields = \core_user\fields::for_name()->get_required_fields();
+        $user = $DB->get_record('user', ['id' => $record->userid], 'id, ' . implode(', ', $namefields));
+        $program = $DB->get_record('gradereport_transcript_programs', ['id' => $record->programid], 'id, name, schoolid');
         $school = null;
         if ($program) {
             $school = $DB->get_record('gradereport_transcript_schools', ['id' => $program->schoolid], 'id, name');
