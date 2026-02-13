@@ -124,6 +124,12 @@ if ($action === 'add' || $action === 'edit') {
             $data->timecreated = time();
             $newid = $DB->insert_record('gradereport_transcript_schools', $data);
 
+            // Create default data for new school.
+            require_once($CFG->dirroot . '/grade/report/transcript/db/upgrade.php');
+            gradereport_transcript_create_default_gradescale($newid);
+            gradereport_transcript_create_default_symbols($newid);
+            gradereport_transcript_create_default_policies($newid);
+
             // Handle logo file upload.
             file_save_draft_area_files(
                 $data->logo,

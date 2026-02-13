@@ -533,6 +533,64 @@ function xmldb_gradereport_transcript_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2025110102, 'gradereport', 'transcript');
     }
 
+    // Upgrade to version 2025110107 - Redesign policies as sortable page 2 sections.
+    if ($oldversion < 2025110107) {
+        $table = new xmldb_table('gradereport_transcript_policies');
+
+        // Step 1: Add 'title' field.
+        $field = new xmldb_field('title', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, '', 'policytype');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Step 2: Add 'sortorder' field.
+        $field = new xmldb_field('sortorder', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0', 'content');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Step 3: Change 'content' to allow NULL (for placeholder types like grading_scale, symbols).
+        $field = new xmldb_field('content', XMLDB_TYPE_TEXT, null, null, null, null, null, 'title');
+        $dbman->change_field_notnull($table, $field);
+
+        // Step 4: Drop old unique index on (schoolid, policytype).
+        $index = new xmldb_index('school_policy', XMLDB_INDEX_UNIQUE, ['schoolid', 'policytype']);
+        if ($dbman->index_exists($table, $index)) {
+            $dbman->drop_index($table, $index);
+        }
+
+        // Step 5: Add new non-unique index on (schoolid, sortorder).
+        $index = new xmldb_index('school_sort', XMLDB_INDEX_NOTUNIQUE, ['schoolid', 'sortorder']);
+        if (!$dbman->index_exists($table, $index)) {
+            $dbman->add_index($table, $index);
+        }
+
+        // Step 6: Migrate existing data - set title and sortorder for existing policy records.
+        $existingpolicies = $DB->get_records('gradereport_transcript_policies');
+        foreach ($existingpolicies as $policy) {
+            $update = new stdClass();
+            $update->id = $policy->id;
+            $update->timemodified = time();
+            if ($policy->policytype === 'course_numbering') {
+                $update->title = 'COURSE NUMBERING SYSTEM';
+                $update->sortorder = 40;
+            } else if ($policy->policytype === 'transfer_credit') {
+                $update->title = 'TRANSFER CREDIT POLICY';
+                $update->sortorder = 50;
+            }
+            $DB->update_record('gradereport_transcript_policies', $update);
+        }
+
+        // Step 7: Create default section entries for all schools.
+        $schools = $DB->get_records('gradereport_transcript_schools');
+        foreach ($schools as $school) {
+            gradereport_transcript_create_default_policies($school->id);
+        }
+
+        // Transcript savepoint reached.
+        upgrade_plugin_savepoint(true, 2025110107, 'gradereport', 'transcript');
+    }
+
     return true;
 }
 
@@ -621,5 +679,76 @@ function gradereport_transcript_create_default_symbols($schoolid) {
         ];
 
         $DB->insert_record('gradereport_transcript_symbols', $record);
+    }
+}
+
+/**
+ * Create default page 2 section entries for a school
+ *
+ * Creates the 5 standard sections (grading_scale, gpa_calculation, symbols,
+ * course_numbering, transfer_credit) with default titles, content, and sort order.
+ * Skips sections that already exist for this school.
+ *
+ * Called during upgrade migration and when creating new schools.
+ *
+ * @param int $schoolid School ID
+ */
+function gradereport_transcript_create_default_policies($schoolid) {
+    global $DB;
+
+    $timenow = time();
+
+    $defaults = [
+        [
+            'policytype' => 'grading_scale',
+            'title'      => 'GRADING SCALE',
+            'content'    => null,
+            'sortorder'  => 10,
+        ],
+        [
+            'policytype' => 'gpa_calculation',
+            'title'      => 'GRADE POINT AVERAGE (GPA) CALCULATION',
+            'content'    => 'GPA is calculated by dividing the total Quality Points earned by the total number of Credits attempted. Formula: GPA = Total Quality Points / Total Credits. Quality Points are calculated by multiplying the Grade Points (listed above) by the number of Credits for each course.',
+            'sortorder'  => 20,
+        ],
+        [
+            'policytype' => 'symbols',
+            'title'      => 'SYMBOLS AND NOTATIONS',
+            'content'    => null,
+            'sortorder'  => 30,
+        ],
+        [
+            'policytype' => 'course_numbering',
+            'title'      => 'COURSE NUMBERING SYSTEM',
+            'content'    => 'Courses are identified by a program code followed by a course number (e.g., FSP-201). The program code represents the subject area or program of study, and the course number indicates the level and sequence of the course within that program.',
+            'sortorder'  => 40,
+        ],
+        [
+            'policytype' => 'transfer_credit',
+            'title'      => 'TRANSFER CREDIT POLICY',
+            'content'    => 'The acceptance and applicability of transfer credits and hours is subject to the sole discretion of the receiving institution. This institution makes no guarantee regarding the transferability of credits earned here to other institutions. Students are advised to consult with the receiving institution regarding their specific transfer credit policies before enrolling.',
+            'sortorder'  => 50,
+        ],
+    ];
+
+    foreach ($defaults as $default) {
+        // Skip if this type already exists for this school.
+        $existing = $DB->get_record('gradereport_transcript_policies', [
+            'schoolid'   => $schoolid,
+            'policytype' => $default['policytype'],
+        ]);
+
+        if (!$existing) {
+            $record = (object)[
+                'schoolid'     => $schoolid,
+                'policytype'   => $default['policytype'],
+                'title'        => $default['title'],
+                'content'      => $default['content'],
+                'sortorder'    => $default['sortorder'],
+                'timecreated'  => $timenow,
+                'timemodified' => $timenow,
+            ];
+            $DB->insert_record('gradereport_transcript_policies', $record);
+        }
     }
 }

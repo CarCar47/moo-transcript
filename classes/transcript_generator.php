@@ -1405,24 +1405,77 @@ class gradereport_transcript_generator {
     /**
      * Add academic information page (Page 2) - only for official transcripts
      *
+     * v1.0.40: Dynamically renders all sections from the policies table in sort order.
+     * Each section type is dispatched to its own render method.
+     * Blank text sections are skipped. Verification + logo/QR always render at end.
+     *
      * @param pdf $pdf PDF object
      */
     protected function add_academic_info_page($pdf) {
         global $DB;
 
-        // v1.0.38: Official transcripts - Always start Academic Information on page 2 (back side)
-        // This function is only called for official transcripts (see generate_*_content methods)
-        // For print-ready transcripts: Page 1 = front (grades), Page 2 = back (academic info)
+        // Always start Academic Information on page 2 (back side).
         $pdf->AddPage();
 
-        // Page heading
+        // Page heading.
         $pdf->SetFont('helvetica', 'B', 12);
         $pdf->Cell(0, 10, 'ACADEMIC INFORMATION', 0, 1, 'C');
         $pdf->Ln(5);
 
-        // Section 1: Grading Scale (from database - custom per school)
+        // Load ALL sections from policies table for this school, sorted by sortorder.
+        $sections = $DB->get_records('gradereport_transcript_policies',
+            ['schoolid' => $this->school->id], 'sortorder ASC, id ASC');
+
+        if (!empty($sections)) {
+            // Dynamic section rendering based on policytype.
+            foreach ($sections as $section) {
+                switch ($section->policytype) {
+                    case 'grading_scale':
+                        $this->render_grading_scale_section($pdf, $section);
+                        break;
+
+                    case 'gpa_calculation':
+                        $this->render_text_section($pdf, $section, true);
+                        break;
+
+                    case 'symbols':
+                        $this->render_symbols_section($pdf, $section);
+                        break;
+
+                    case 'course_numbering':
+                    case 'transfer_credit':
+                    case 'custom':
+                    default:
+                        $this->render_text_section($pdf, $section, false);
+                        break;
+                }
+            }
+        } else {
+            // Legacy fallback if no sections configured (edge case).
+            $this->add_academic_info_page_legacy($pdf);
+        }
+
+        // Verification section + logo/QR code always render at end (not sortable).
+        $this->render_verification_section($pdf);
+        $this->render_logo_and_qr($pdf);
+    }
+
+    /**
+     * Render grading scale table section on page 2
+     *
+     * Data comes from gradereport_transcript_gradescale table.
+     * Title comes from the section record.
+     *
+     * @param pdf $pdf PDF object
+     * @param \stdClass $section Section record from policies table
+     */
+    protected function render_grading_scale_section($pdf, $section) {
+        global $DB;
+
+        $this->ensure_minimum_space($pdf, 35);
+
         $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 7, 'GRADING SCALE', 0, 1, 'L');
+        $pdf->Cell(0, 7, $section->title, 0, 1, 'L');
 
         // Load custom grading scale from database.
         $gradescale = $DB->get_records('gradereport_transcript_gradescale',
@@ -1443,7 +1496,7 @@ class gradereport_transcript_generator {
                 ['B', '80-89%', '3.0', 'Good'],
                 ['C', '70-79%', '2.0', 'Satisfactory'],
                 ['D', '60-69%', '1.0', 'Poor'],
-                ['F', 'Below 60%', '0.0', 'Failing']
+                ['F', 'Below 60%', '0.0', 'Failing'],
             ];
 
             foreach ($grades as $grade) {
@@ -1455,9 +1508,7 @@ class gradereport_transcript_generator {
                 $html .= '</tr>';
             }
         } else {
-            // Use custom grading scale from database.
             foreach ($gradescale as $row) {
-                // v1.0.36: Handle NULL values for grades excluded from GPA (I, W, WF, etc.).
                 $percentagerange = ($row->minpercentage !== null && $row->maxpercentage !== null)
                     ? number_format($row->minpercentage, 0) . '-' . number_format($row->maxpercentage, 0) . '%'
                     : 'N/A';
@@ -1477,27 +1528,26 @@ class gradereport_transcript_generator {
         $html .= '</table>';
         $pdf->writeHTML($html, true, false, true, false, '');
         $pdf->Ln(5);
+    }
 
-        // Section 2: GPA Calculation
-        if ($this->program->type === 'creditbased') {
-            // Ensure minimum space for GPA calculation section (~20mm)
-            $this->ensure_minimum_space($pdf, 20);
-            $pdf->SetFont('helvetica', 'B', 10);
-            $pdf->Cell(0, 7, 'GRADE POINT AVERAGE (GPA) CALCULATION', 0, 1, 'L');
-            $pdf->SetFont('helvetica', '', 9);
-            $pdf->MultiCell(0, 5, 'GPA is calculated by dividing the total Quality Points earned by the total number of Credits attempted. Formula: GPA = Total Quality Points ÷ Total Credits. Quality Points are calculated by multiplying the Grade Points (listed above) by the number of Credits for each course.', 0, 'L');
-            $pdf->Ln(3);
-        }
+    /**
+     * Render symbols/notations table section on page 2
+     *
+     * Data comes from gradereport_transcript_symbols table.
+     * Title comes from the section record.
+     *
+     * @param pdf $pdf PDF object
+     * @param \stdClass $section Section record from policies table
+     */
+    protected function render_symbols_section($pdf, $section) {
+        global $DB;
 
-        // Section 3: Symbols and Notations (from database - custom per school)
-        // Ensure minimum space for symbols table (~35mm for typical 6 symbols)
         $this->ensure_minimum_space($pdf, 35);
 
         $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 7, 'SYMBOLS AND NOTATIONS', 0, 1, 'L');
+        $pdf->Cell(0, 7, $section->title, 0, 1, 'L');
         $pdf->SetFont('helvetica', '', 9);
 
-        // Load custom symbols from database.
         $symbolsdb = $DB->get_records('gradereport_transcript_symbols',
             ['schoolid' => $this->school->id], 'sortorder ASC');
 
@@ -1515,7 +1565,7 @@ class gradereport_transcript_generator {
                 ['T', 'Transfer Credit - Credit earned at another institution'],
                 ['P', 'Pass - Credit earned in pass/fail course'],
                 ['AU', 'Audit - Course taken for no credit'],
-                ['IP', 'In Progress - Course currently being taken']
+                ['IP', 'In Progress - Course currently being taken'],
             ];
 
             foreach ($symbols as $symbol) {
@@ -1525,7 +1575,6 @@ class gradereport_transcript_generator {
                 $html .= '</tr>';
             }
         } else {
-            // Use custom symbols from database.
             foreach ($symbolsdb as $symbolrow) {
                 $html .= '<tr>';
                 $html .= '<td align="center"><strong>' . htmlspecialchars($symbolrow->symbol) . '</strong></td>';
@@ -1537,111 +1586,151 @@ class gradereport_transcript_generator {
         $html .= '</table>';
         $pdf->writeHTML($html, true, false, true, false, '');
         $pdf->Ln(5);
+    }
 
-        // Section 4: Course Numbering System
-        // Ensure minimum space for course numbering policy (~20mm)
+    /**
+     * Render a text section (gpa_calculation, course_numbering, transfer_credit, custom)
+     *
+     * Skips rendering entirely if content is empty/blank.
+     * For gpa_calculation with $creditbasedonly=true, skips if program is not credit-based.
+     *
+     * @param pdf $pdf PDF object
+     * @param \stdClass $section Section record from policies table
+     * @param bool $creditbasedonly If true, only render for credit-based programs
+     */
+    protected function render_text_section($pdf, $section, $creditbasedonly = false) {
+        // If credit-based only and program is not credit-based, skip.
+        if ($creditbasedonly && $this->program->type !== 'creditbased') {
+            return;
+        }
+
+        // If content is empty/blank, do NOT render this section.
+        $content = trim($section->content ?? '');
+        if ($content === '') {
+            return;
+        }
+
         $this->ensure_minimum_space($pdf, 20);
 
         $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 7, 'COURSE NUMBERING SYSTEM', 0, 1, 'L');
+        $pdf->Cell(0, 7, $section->title, 0, 1, 'L');
         $pdf->SetFont('helvetica', '', 9);
-
-        // Load custom policy or use default text.
-        $coursenumberingpolicy = $DB->get_field('gradereport_transcript_policies',
-            'content', ['schoolid' => $this->school->id, 'policytype' => 'course_numbering']);
-
-        if (empty($coursenumberingpolicy)) {
-            // Default text.
-            $coursenumberingpolicy = 'Courses are identified by a program code followed by a course number (e.g., FSP-201). The program code represents the subject area or program of study, and the course number indicates the level and sequence of the course within that program.';
-        }
-
-        $pdf->MultiCell(0, 5, $coursenumberingpolicy, 0, 'L');
+        $pdf->MultiCell(0, 5, $content, 0, 'L');
         $pdf->Ln(3);
+    }
 
-        // Section 5: Transfer Credit Policy
-        // Ensure minimum space for transfer credit policy (~20mm)
-        $this->ensure_minimum_space($pdf, 20);
+    /**
+     * Render verification section (always at end, not sortable)
+     *
+     * @param pdf $pdf PDF object
+     */
+    protected function render_verification_section($pdf) {
+        if (empty($this->verificationcode)) {
+            return;
+        }
+
+        $this->ensure_minimum_space($pdf, 25);
+
+        global $CFG;
 
         $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 7, 'TRANSFER CREDIT POLICY', 0, 1, 'L');
+        $pdf->Cell(0, 7, get_string('transcriptverification', 'gradereport_transcript'), 0, 1, 'L');
+
         $pdf->SetFont('helvetica', '', 9);
+        $pdf->MultiCell(0, 5, get_string('verificationinstructionsurl', 'gradereport_transcript'), 0, 'L');
 
-        // Load custom policy or use default text.
-        $transfercreditpolicy = $DB->get_field('gradereport_transcript_policies',
-            'content', ['schoolid' => $this->school->id, 'policytype' => 'transfer_credit']);
+        // Verification URL.
+        $pdf->SetFont('helvetica', 'U', 9);
+        $pdf->SetTextColor(0, 0, 255);
+        $verifyurl = $CFG->wwwroot . '/grade/report/transcript/verify.php';
+        $pdf->Cell(0, 5, $verifyurl, 0, 1, 'L');
+        $pdf->SetTextColor(0, 0, 0);
 
-        if (empty($transfercreditpolicy)) {
-            // Default text.
-            $transfercreditpolicy = 'The acceptance and applicability of transfer credits and hours is subject to the sole discretion of the receiving institution. This institution makes no guarantee regarding the transferability of credits earned here to other institutions. Students are advised to consult with the receiving institution regarding their specific transfer credit policies before enrolling.';
-        }
+        // Verification Code.
+        $pdf->SetFont('helvetica', '', 9);
+        $pdf->Cell(0, 5, get_string('enterverificationcode', 'gradereport_transcript') . ' ' . $this->verificationcode, 0, 1, 'L');
+    }
 
-        $pdf->MultiCell(0, 5, $transfercreditpolicy, 0, 'L');
-        $pdf->Ln(5);
-
-        // v1.0.20: Section 6: Transcript Verification (moved from Page 1)
-        if (!empty($this->verificationcode)) {
-            // Ensure minimum space for verification section (~25mm)
-            $this->ensure_minimum_space($pdf, 25);
-
-            global $CFG;
-
-            $pdf->SetFont('helvetica', 'B', 10);
-            $pdf->Cell(0, 7, get_string('transcriptverification', 'gradereport_transcript'), 0, 1, 'L');
-
-            $pdf->SetFont('helvetica', '', 9);
-            $pdf->MultiCell(0, 5, get_string('verificationinstructionsurl', 'gradereport_transcript'), 0, 'L');
-
-            // Verification URL
-            $pdf->SetFont('helvetica', 'U', 9);
-            $pdf->SetTextColor(0, 0, 255);
-            $verifyurl = $CFG->wwwroot . '/grade/report/transcript/verify.php';
-            $pdf->Cell(0, 5, $verifyurl, 0, 1, 'L');
-            $pdf->SetTextColor(0, 0, 0);
-
-            // Verification Code
-            $pdf->SetFont('helvetica', '', 9);
-            $pdf->Cell(0, 5, get_string('enterverificationcode', 'gradereport_transcript') . ' ' . $this->verificationcode, 0, 1, 'L');
-        }
-
+    /**
+     * Render school logo and QR code at bottom of page (always at end, not sortable)
+     *
+     * @param pdf $pdf PDF object
+     */
+    protected function render_logo_and_qr($pdf) {
         // Add school logo at bottom-left of page 2 (if available).
-        // v1.0.24: Position matches QR code vertical position but on left side.
-        // Logo: Bottom-left, QR Code: Bottom-right
         $logoinfo = $this->get_school_logo_path();
         if ($logoinfo !== null) {
-            // Maximum size: 25mm width × 25mm height (matches QR code size)
             $logosize = 25;
 
-            // Check remaining space on current page.
             $currentY = $pdf->GetY();
-            $pageHeight = 297;  // A4 page height in mm
+            $pageHeight = 297;  // A4 page height in mm.
             $bottomMargin = 15;
             $remainingSpace = $pageHeight - $bottomMargin - $currentY;
 
-            // v1.0.24: Use relative positioning if sufficient space, otherwise position below current content.
             if ($remainingSpace >= ($logosize + 10)) {
-                // Enough space - position at absolute bottom of page
                 $logoY = $pageHeight - $bottomMargin - $logosize - 8;
             } else {
-                // Not enough space - position 5mm below current content (prevents new page)
                 $logoY = $currentY + 5;
             }
 
-            // Calculate constrained dimensions for 25mm × 25mm max box.
             $dims = $this->calculate_logo_dimensions(
-                $logoinfo['width'],   // Image width in pixels
-                $logoinfo['height'],  // Image height in pixels
-                $logosize,            // Max width in mm
-                $logosize             // Max height in mm
+                $logoinfo['width'], $logoinfo['height'], $logosize, $logosize
             );
 
-            // Add logo at left margin with calculated dimensions.
             $pdf->Image($logoinfo['path'], 15, $logoY, $dims['width'], $dims['height']);
         }
 
-        // Add QR code at bottom of page 2 (Phase 7 - Verification System).
+        // Add QR code at bottom-right of page 2.
         if (!empty($this->verificationcode)) {
             $this->add_qr_code_to_page($pdf);
         }
+    }
+
+    /**
+     * Legacy fallback for academic info page when no sections are configured
+     *
+     * Preserves backward compatibility for schools that somehow have no policy records.
+     *
+     * @param pdf $pdf PDF object
+     */
+    protected function add_academic_info_page_legacy($pdf) {
+        global $DB;
+
+        // Grading Scale.
+        $this->render_grading_scale_section($pdf, (object)['title' => 'GRADING SCALE']);
+
+        // GPA Calculation (credit-based only).
+        if ($this->program->type === 'creditbased') {
+            $this->render_text_section($pdf, (object)[
+                'title' => 'GRADE POINT AVERAGE (GPA) CALCULATION',
+                'content' => 'GPA is calculated by dividing the total Quality Points earned by the total number of Credits attempted. Formula: GPA = Total Quality Points / Total Credits. Quality Points are calculated by multiplying the Grade Points (listed above) by the number of Credits for each course.',
+            ], false);
+        }
+
+        // Symbols.
+        $this->render_symbols_section($pdf, (object)['title' => 'SYMBOLS AND NOTATIONS']);
+
+        // Course Numbering.
+        $coursenumberingpolicy = $DB->get_field('gradereport_transcript_policies',
+            'content', ['schoolid' => $this->school->id, 'policytype' => 'course_numbering']);
+        if (empty($coursenumberingpolicy)) {
+            $coursenumberingpolicy = 'Courses are identified by a program code followed by a course number (e.g., FSP-201). The program code represents the subject area or program of study, and the course number indicates the level and sequence of the course within that program.';
+        }
+        $this->render_text_section($pdf, (object)[
+            'title' => 'COURSE NUMBERING SYSTEM',
+            'content' => $coursenumberingpolicy,
+        ], false);
+
+        // Transfer Credit Policy.
+        $transfercreditpolicy = $DB->get_field('gradereport_transcript_policies',
+            'content', ['schoolid' => $this->school->id, 'policytype' => 'transfer_credit']);
+        if (empty($transfercreditpolicy)) {
+            $transfercreditpolicy = 'The acceptance and applicability of transfer credits and hours is subject to the sole discretion of the receiving institution. This institution makes no guarantee regarding the transferability of credits earned here to other institutions. Students are advised to consult with the receiving institution regarding their specific transfer credit policies before enrolling.';
+        }
+        $this->render_text_section($pdf, (object)[
+            'title' => 'TRANSFER CREDIT POLICY',
+            'content' => $transfercreditpolicy,
+        ], false);
     }
 
     /**
