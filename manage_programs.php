@@ -74,7 +74,7 @@ if ($action === 'delete' && $programid) {
         echo $OUTPUT->heading(get_string('deleteprogram', 'gradereport_transcript'));
 
         $program = $DB->get_record('gradereport_transcript_programs', ['id' => $programid],
-            'id, schoolid, categoryid, name, type, pdftemplate, gradescaleid, timecreated, timemodified', MUST_EXIST);
+            'id, schoolid, categoryid, name, credentialtype, type, pdftemplate, gradescaleid, timecreated, timemodified', MUST_EXIST);
 
         echo $OUTPUT->confirm(
             get_string('deleteprogramconfirm', 'gradereport_transcript', format_string($program->name)),
@@ -159,7 +159,7 @@ if ($action === 'add' || $action === 'edit') {
 
         // Load existing program data.
         $program = $DB->get_record('gradereport_transcript_programs', ['id' => $programid],
-            'id, schoolid, categoryid, name, type, pdftemplate, gradescaleid, timecreated, timemodified', MUST_EXIST);
+            'id, schoolid, categoryid, name, credentialtype, type, pdftemplate, gradescaleid, timecreated, timemodified', MUST_EXIST);
 
         // Prepare PDF template filemanager.
         $draftitemid = file_get_submitted_draft_itemid('pdftemplate');

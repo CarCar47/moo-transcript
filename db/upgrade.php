@@ -591,6 +591,20 @@ function xmldb_gradereport_transcript_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2025110107, 'gradereport', 'transcript');
     }
 
+    // Upgrade to version 2025110109 - v1.0.42: Add credentialtype field to programs table.
+    if ($oldversion < 2025110109) {
+        $table = new xmldb_table('gradereport_transcript_programs');
+
+        // Add credentialtype field (nullable for existing programs).
+        $field = new xmldb_field('credentialtype', XMLDB_TYPE_CHAR, '50', null, null, null, null, 'name');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Transcript savepoint reached.
+        upgrade_plugin_savepoint(true, 2025110109, 'gradereport', 'transcript');
+    }
+
     return true;
 }
 

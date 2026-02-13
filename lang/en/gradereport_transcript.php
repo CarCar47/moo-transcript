@@ -809,6 +809,22 @@ $string['meaning'] = 'Meaning';
 $string['meaning_help'] = 'The full meaning/description of this symbol.';
 $string['symboldefinition'] = 'Symbol Definition';
 
+// Credential types (v1.0.42)
+$string['credentialtype'] = 'Credential Type';
+$string['credentialtype_help'] = 'Select the credential type for this program (e.g., Diploma, Associate Degree, Certificate).';
+$string['credentialtype_diploma'] = 'Diploma';
+$string['credentialtype_associate'] = 'Associate Degree';
+$string['credentialtype_bachelor'] = 'Bachelor Degree';
+$string['credentialtype_master'] = 'Master Degree';
+$string['credentialtype_certificate'] = 'Certificate';
+$string['error:credentialtyperequired'] = 'You must select a credential type.';
+
+// Student status (v1.0.42)
+$string['completionstatus_active'] = 'Active';
+
+// Verification (v1.0.42)
+$string['verifiedon'] = 'Verified On';
+
 // General
 $string['selectschool'] = 'Select School';
 $string['noschools'] = 'No schools have been created yet. Please add a school first.';

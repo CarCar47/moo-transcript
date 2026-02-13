@@ -88,6 +88,21 @@ class program_form extends \moodleform {
         $mform->addRule('name', get_string('required'), 'required', null, 'client');
         $mform->addHelpButton('name', 'programname', 'gradereport_transcript');
 
+        // Credential type (required).
+        $credentialtypes = [
+            '' => get_string('select'),
+            'diploma' => get_string('credentialtype_diploma', 'gradereport_transcript'),
+            'associate' => get_string('credentialtype_associate', 'gradereport_transcript'),
+            'bachelor' => get_string('credentialtype_bachelor', 'gradereport_transcript'),
+            'master' => get_string('credentialtype_master', 'gradereport_transcript'),
+            'certificate' => get_string('credentialtype_certificate', 'gradereport_transcript'),
+        ];
+        $mform->addElement('select', 'credentialtype',
+            get_string('credentialtype', 'gradereport_transcript'), $credentialtypes);
+        $mform->setType('credentialtype', PARAM_ALPHANUMEXT);
+        $mform->addRule('credentialtype', get_string('required'), 'required', null, 'client');
+        $mform->addHelpButton('credentialtype', 'credentialtype', 'gradereport_transcript');
+
         // Program type (required).
         $types = [
             'hourbased' => get_string('hourbased', 'gradereport_transcript'),
@@ -158,6 +173,12 @@ class program_form extends \moodleform {
         // Validate category is selected.
         if (empty($data['categoryid'])) {
             $errors['categoryid'] = get_string('error:categoryrequired', 'gradereport_transcript');
+        }
+
+        // Validate credential type is selected.
+        $validcredentials = ['diploma', 'associate', 'bachelor', 'master', 'certificate'];
+        if (empty($data['credentialtype']) || !in_array($data['credentialtype'], $validcredentials, true)) {
+            $errors['credentialtype'] = get_string('error:credentialtyperequired', 'gradereport_transcript');
         }
 
         // Validate program type is valid.

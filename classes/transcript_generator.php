@@ -85,6 +85,9 @@ class gradereport_transcript_generator {
     /** @var int|null Withdrawn date (Unix timestamp) */
     protected $withdrawndate = null;
 
+    /** @var int|null Issue date for the transcript (Unix timestamp, persisted across regenerations) */
+    protected $issuedate = null;
+
     /**
      * Constructor
      *
@@ -103,6 +106,10 @@ class gradereport_transcript_generator {
         $table = new xmldb_table('gradereport_transcript_programs');
 
         $columns = 'id, schoolid, categoryid, name, type, pdftemplate, gradescaleid, timecreated, timemodified';
+
+        if ($dbman->field_exists($table, new xmldb_field('credentialtype'))) {
+            $columns .= ', credentialtype';
+        }
 
         if ($dbman->field_exists($table, new xmldb_field('hour1label'))) {
             $columns .= ', hour1label, hour2label, hour3label';
@@ -642,48 +649,55 @@ class gradereport_transcript_generator {
         $pdf->SetFont('helvetica', 'B', 11);
         $pdf->Cell(0, 7, 'STUDENT INFORMATION', 0, 1, 'L');
 
-        // Row 1: Name | Start Date (if available)
+        // Row 1: Name (full width).
         $pdf->SetFont('helvetica', '', 10);
-        $pdf->Cell(40, 6, 'Name:', 0, 0, 'L');
+        $pdf->Cell(55, 6, 'Name:', 0, 0, 'L');
         $pdf->SetFont('helvetica', 'B', 10);
+        $pdf->Cell(0, 6, fullname($this->user), 0, 1, 'L');
+
+        // Row 2: Email (full width).
+        $pdf->SetFont('helvetica', '', 10);
+        $pdf->Cell(55, 6, 'Email:', 0, 0, 'L');
+        $pdf->SetFont('helvetica', 'B', 10);
+        $pdf->Cell(0, 6, $this->user->email, 0, 1, 'L');
+
+        // Row 3: Student Status (left) | Start Date (right).
+        $pdf->SetFont('helvetica', '', 10);
+        $pdf->Cell(55, 6, 'Student Status:', 0, 0, 'L');
+        $pdf->SetFont('helvetica', 'B', 10);
+        // Determine status display text.
+        if ($this->completionstatus === 'graduated') {
+            $statustext = 'Graduate';
+        } else if ($this->completionstatus === 'withdrawn') {
+            $statustext = 'Withdrawn';
+        } else {
+            $statustext = 'Active';
+        }
         if ($this->programstartdate !== null) {
-            // Name on left, Start Date on right (2-column layout)
-            $pdf->Cell(55, 6, fullname($this->user), 0, 0, 'L');
+            // Status on left, Start Date on right.
+            $pdf->Cell(40, 6, $statustext, 0, 0, 'L');
             $pdf->SetFont('helvetica', '', 10);
             $pdf->Cell(35, 6, 'Start Date:', 0, 0, 'L');
             $pdf->SetFont('helvetica', 'B', 10);
-            $pdf->Cell(0, 6, date('m/d/y', $this->programstartdate), 0, 1, 'L');
+            $pdf->Cell(0, 6, date('m/d/Y', $this->programstartdate), 0, 1, 'L');
         } else {
-            $pdf->Cell(0, 6, fullname($this->user), 0, 1, 'L');
+            $pdf->Cell(0, 6, $statustext, 0, 1, 'L');
         }
 
-        // Row 2: Student ID | Graduation/Withdrawn Date (if available)
-        $pdf->SetFont('helvetica', '', 10);
-        $pdf->Cell(40, 6, 'Student ID:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 10);
+        // Row 4: Graduation Date or Last Day of Attendance (right side only).
         if ($this->completionstatus === 'graduated' && $this->graduationdate !== null) {
-            // Student ID on left, Graduation Date on right
-            $pdf->Cell(55, 6, $this->user->id, 0, 0, 'L');
             $pdf->SetFont('helvetica', '', 10);
+            $pdf->Cell(95, 6, '', 0, 0, 'L'); // Empty left side.
             $pdf->Cell(35, 6, 'Graduation Date:', 0, 0, 'L');
             $pdf->SetFont('helvetica', 'B', 10);
-            $pdf->Cell(0, 6, date('m/d/y', $this->graduationdate), 0, 1, 'L');
+            $pdf->Cell(0, 6, date('m/d/Y', $this->graduationdate), 0, 1, 'L');
         } else if ($this->completionstatus === 'withdrawn' && $this->withdrawndate !== null) {
-            // Student ID on left, Withdrawn Date on right
-            $pdf->Cell(55, 6, $this->user->id, 0, 0, 'L');
             $pdf->SetFont('helvetica', '', 10);
-            $pdf->Cell(35, 6, 'Withdrawn Date:', 0, 0, 'L');
+            $pdf->Cell(95, 6, '', 0, 0, 'L'); // Empty left side.
+            $pdf->Cell(50, 6, 'Last Day of Attendance:', 0, 0, 'L');
             $pdf->SetFont('helvetica', 'B', 10);
-            $pdf->Cell(0, 6, date('m/d/y', $this->withdrawndate), 0, 1, 'L');
-        } else {
-            $pdf->Cell(0, 6, $this->user->id, 0, 1, 'L');
+            $pdf->Cell(0, 6, date('m/d/Y', $this->withdrawndate), 0, 1, 'L');
         }
-
-        // Row 3: Email (always full width)
-        $pdf->SetFont('helvetica', '', 10);
-        $pdf->Cell(40, 6, 'Email:', 0, 0, 'L');
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell(0, 6, $this->user->email, 0, 1, 'L');
 
         $pdf->Ln(5);
     }
@@ -697,10 +711,20 @@ class gradereport_transcript_generator {
         $pdf->SetFont('helvetica', 'B', 11);
         $pdf->Cell(0, 7, 'PROGRAM INFORMATION', 0, 1, 'L');
 
+        // Row 1: Program name.
         $pdf->SetFont('helvetica', '', 10);
-        $pdf->Cell(40, 6, 'Program:', 0, 0, 'L');
+        $pdf->Cell(55, 6, 'Program:', 0, 0, 'L');
         $pdf->SetFont('helvetica', 'B', 10);
         $pdf->Cell(0, 6, $this->program->name, 0, 1, 'L');
+
+        // Row 2: Credential Type (if set).
+        if (!empty($this->program->credentialtype)) {
+            $pdf->SetFont('helvetica', '', 10);
+            $pdf->Cell(55, 6, 'Credential Type:', 0, 0, 'L');
+            $pdf->SetFont('helvetica', 'B', 10);
+            $label = get_string('credentialtype_' . $this->program->credentialtype, 'gradereport_transcript');
+            $pdf->Cell(0, 6, $label, 0, 1, 'L');
+        }
 
         $pdf->Ln(5);
     }
@@ -1294,15 +1318,17 @@ class gradereport_transcript_generator {
      */
     protected function add_footer($pdf, $official) {
         if ($official) {
-            // Generate verification code.
+            // Generate verification code (preserves original issue date across regenerations).
             require_once(__DIR__ . '/verification_generator.php');
             $verifier = new gradereport_transcript_verification_generator();
             $documenttype = $official ? 'official' : 'unofficial';
-            $this->verificationcode = $verifier->generate_and_save($this->userid, $this->programid, $documenttype);
+            $result = $verifier->generate_and_save($this->userid, $this->programid, $documenttype);
+            $this->verificationcode = $result->code;
+            $this->issuedate = $result->issuedate;
 
             // Issue date and verification code on same line (compact layout).
             $pdf->SetFont('helvetica', '', 8);
-            $pdf->Cell(90, 5, 'Issue Date: ' . date('F d, Y'), 0, 0, 'L');
+            $pdf->Cell(90, 5, 'Issue Date: ' . date('F d, Y', $this->issuedate), 0, 0, 'L');
             $pdf->Cell(90, 5, 'Verification Code: ' . $this->verificationcode, 0, 1, 'R');
         } else {
             $pdf->SetFont('helvetica', 'I', 9);

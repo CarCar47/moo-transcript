@@ -90,7 +90,14 @@ if (!empty($code)) {
         // Valid code found - fetch related data.
         $namefields = \core_user\fields::for_name()->get_required_fields();
         $user = $DB->get_record('user', ['id' => $record->userid], 'id, ' . implode(', ', $namefields));
-        $program = $DB->get_record('gradereport_transcript_programs', ['id' => $record->programid], 'id, name, schoolid');
+        // Load program with credentialtype (dynamic detection for pre-upgrade compatibility).
+        $dbman = $DB->get_manager();
+        $progtable = new xmldb_table('gradereport_transcript_programs');
+        $progfields = 'id, name, schoolid';
+        if ($dbman->field_exists($progtable, new xmldb_field('credentialtype'))) {
+            $progfields .= ', credentialtype';
+        }
+        $program = $DB->get_record('gradereport_transcript_programs', ['id' => $record->programid], $progfields);
         $school = null;
         if ($program) {
             $school = $DB->get_record('gradereport_transcript_schools', ['id' => $program->schoolid], 'id, name');
@@ -126,6 +133,14 @@ if (!empty($code)) {
             echo html_writer::tag('th', get_string('programname', 'gradereport_transcript'), ['scope' => 'row']);
             echo html_writer::tag('td', format_string($program->name));
             echo html_writer::end_tag('tr');
+
+            // Credential type (if set).
+            if (!empty($program->credentialtype)) {
+                echo html_writer::start_tag('tr');
+                echo html_writer::tag('th', get_string('credentialtype', 'gradereport_transcript'), ['scope' => 'row']);
+                echo html_writer::tag('td', get_string('credentialtype_' . $program->credentialtype, 'gradereport_transcript'));
+                echo html_writer::end_tag('tr');
+            }
         }
 
         // Document type.
@@ -137,10 +152,16 @@ if (!empty($code)) {
         echo html_writer::tag('td', $doctype);
         echo html_writer::end_tag('tr');
 
-        // Issue date (v1.0.20: American format).
+        // Issue date (original date transcript was first issued).
         echo html_writer::start_tag('tr');
         echo html_writer::tag('th', get_string('issuedate', 'gradereport_transcript'), ['scope' => 'row']);
         echo html_writer::tag('td', userdate($record->issuedate, '%B %d, %Y'));
+        echo html_writer::end_tag('tr');
+
+        // Verified on (current date when verification is being checked).
+        echo html_writer::start_tag('tr');
+        echo html_writer::tag('th', get_string('verifiedon', 'gradereport_transcript'), ['scope' => 'row']);
+        echo html_writer::tag('td', userdate(time(), '%B %d, %Y'));
         echo html_writer::end_tag('tr');
 
         // Verification code.
@@ -161,8 +182,9 @@ if (!empty($code)) {
         echo html_writer::end_tag('table');
 
         echo html_writer::tag('p', html_writer::tag('small', html_writer::tag('em',
-            'This transcript was issued on ' . userdate($record->issuedate, '%B %d, %Y') .
-            ' and is valid. The information above confirms the authenticity of this document.'
+            'This transcript was originally issued on ' . userdate($record->issuedate, '%B %d, %Y') .
+            ' and verified on ' . userdate(time(), '%B %d, %Y') .
+            '. The information above confirms the authenticity of this document.'
         )));
 
         echo html_writer::end_div(); // alert-success

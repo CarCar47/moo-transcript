@@ -28,6 +28,7 @@
         <FIELD NAME="schoolid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Reference to school"/>
         <FIELD NAME="categoryid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Moodle category ID"/>
         <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false" COMMENT="Program name"/>
+        <FIELD NAME="credentialtype" TYPE="char" LENGTH="50" NOTNULL="false" SEQUENCE="false" COMMENT="Credential type: diploma, associate, bachelor, master, certificate"/>
         <FIELD NAME="type" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="hourbased" SEQUENCE="false" COMMENT="Type: hourbased, creditbased, or ceu"/>
         <FIELD NAME="pdftemplate" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Path to PDF template file"/>
         <FIELD NAME="gradescaleid" TYPE="int" LENGTH="10" NOTNULL="false" DEFAULT="0" SEQUENCE="false" COMMENT="Custom grade scale ID"/>

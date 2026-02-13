@@ -101,6 +101,7 @@ class request_details_form extends \moodleform {
             // Completion status.
             $completionstatuses = [
                 '' => get_string('select'),
+                'active' => get_string('completionstatus_active', 'gradereport_transcript'),
                 'graduated' => get_string('completionstatus_graduated', 'gradereport_transcript'),
                 'withdrawn' => get_string('completionstatus_withdrawn', 'gradereport_transcript')
             ];
@@ -229,6 +230,9 @@ class request_details_form extends \moodleform {
             $mform->setDefault($name . '_month', sprintf('%02d', date('m', $timestamp)));
             $mform->setDefault($name . '_day', date('j', $timestamp));
             $mform->setDefault($name . '_year', date('Y', $timestamp));
+        } else {
+            // Default year to 2026 for new entries.
+            $mform->setDefault($name . '_year', 2026);
         }
     }
 

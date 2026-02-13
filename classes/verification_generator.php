@@ -136,12 +136,19 @@ class gradereport_transcript_verification_generator {
     public function save_verification($userid, $programid, $verificationcode, $documenttype, $pdfhash = '', $expirydate = 0) {
         global $DB;
 
+        // Check for original issue date (preserve across regenerations).
+        $originalissuedate = $DB->get_field_sql(
+            'SELECT MIN(issuedate) FROM {gradereport_transcript_verify}
+             WHERE userid = ? AND programid = ? AND documenttype = ?',
+            [$userid, $programid, $documenttype]
+        );
+
         $record = new stdClass();
         $record->userid = $userid;
         $record->programid = $programid;
         $record->verificationcode = $verificationcode;
         $record->documenttype = $documenttype;
-        $record->issuedate = time();
+        $record->issuedate = $originalissuedate ? (int)$originalissuedate : time();
         $record->pdfhash = $pdfhash;
         $record->expirydate = $expirydate;
         $record->timecreated = time();
@@ -152,20 +159,21 @@ class gradereport_transcript_verification_generator {
             throw new moodle_exception('errorinsertingverificationrecord', 'gradereport_transcript');
         }
 
-        return $id;
+        return $record;
     }
 
     /**
      * Generate verification code and save to database
      *
      * Convenience method that combines code generation and database save.
+     * Returns an object with the code and the preserved issue date.
      *
      * @param int $userid User ID
      * @param int $programid Program ID
      * @param string $documenttype Document type ('transcript' or 'ceu')
      * @param string $pdfcontent Optional PDF content for hash calculation
      * @param int $expirydate Optional expiry timestamp (0 = never expires)
-     * @return string Generated verification code
+     * @return stdClass Object with ->code (string) and ->issuedate (int timestamp)
      */
     public function generate_and_save($userid, $programid, $documenttype, $pdfcontent = '', $expirydate = 0) {
         // Generate unique code.
@@ -177,10 +185,14 @@ class gradereport_transcript_verification_generator {
             $pdfhash = $this->calculate_pdf_hash($pdfcontent);
         }
 
-        // Save to database.
-        $this->save_verification($userid, $programid, $code, $documenttype, $pdfhash, $expirydate);
+        // Save to database (returns the full record with preserved issuedate).
+        $record = $this->save_verification($userid, $programid, $code, $documenttype, $pdfhash, $expirydate);
 
-        return $code;
+        $result = new stdClass();
+        $result->code = $code;
+        $result->issuedate = $record->issuedate;
+
+        return $result;
     }
 
     /**
