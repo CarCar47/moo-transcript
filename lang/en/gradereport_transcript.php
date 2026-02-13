@@ -825,6 +825,14 @@ $string['completionstatus_active'] = 'Active';
 // Verification (v1.0.42)
 $string['verifiedon'] = 'Verified On';
 
+// Student status management (v1.0.43)
+$string['managestatus'] = 'Manage Status & Dates';
+$string['managestatus_help'] = 'Set the student completion status, program start date, graduation date, or withdrawn date for this student in this program.';
+$string['studentstatusanddates'] = 'Student Status & Dates';
+$string['statusrequired'] = 'Student status and dates must be set before downloading an official transcript. Click "Manage Status & Dates" to set them.';
+$string['statusnotyetset'] = 'Not Set';
+$string['statussaved'] = 'Student status and dates saved successfully.';
+
 // General
 $string['selectschool'] = 'Select School';
 $string['noschools'] = 'No schools have been created yet. Please add a school first.';

@@ -24,9 +24,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version   = 2025110109;               // The current plugin version (Date: YYYYMMDDXX).
+$plugin->version   = 2025110110;               // The current plugin version (Date: YYYYMMDDXX).
 $plugin->requires  = 2024042200;               // Requires Moodle 4.4 minimum.
 $plugin->supported = [404, 501];               // Supports Moodle 4.4 through 5.1.
 $plugin->component = 'gradereport_transcript'; // Full name of the plugin (used for diagnostics).
 $plugin->maturity  = MATURITY_BETA;
-$plugin->release   = '1.0.42';                 // Credential type, student info redesign, issue date persistence.
+$plugin->release   = '1.0.43';                 // Student status & dates management per student per program.

@@ -99,8 +99,19 @@ if ($action === 'download') {
         // Create transcript generator.
         $generator = new gradereport_transcript_generator($programid, $userid);
 
-        // If request ID provided and this is official, load completion dates.
-        if ($requestid > 0 && $official) {
+        // Load student status/dates: studentstatus table (priority) > request table (fallback).
+        $studentstatus = $DB->get_record('gradereport_transcript_studentstatus',
+            ['userid' => $userid, 'programid' => $programid]);
+
+        if ($studentstatus) {
+            $generator->set_completion_dates(
+                $studentstatus->programstartdate,
+                $studentstatus->completionstatus,
+                $studentstatus->graduationdate,
+                $studentstatus->withdrawndate
+            );
+        } else if ($requestid > 0 && $official) {
+            // Legacy fallback: load from request table.
             $request = $DB->get_record('gradereport_transcript_requests', ['id' => $requestid]);
             if ($request && $request->requesttype === 'official') {
                 $generator->set_completion_dates(
@@ -110,6 +121,16 @@ if ($action === 'download') {
                     $request->withdrawndate
                 );
             }
+        }
+
+        // Block official download if no status from either source.
+        if ($official && !$studentstatus && $requestid <= 0) {
+            redirect(
+                new moodle_url('/grade/report/transcript/view_student_transcripts.php', ['userid' => $userid]),
+                get_string('statusrequired', 'gradereport_transcript'),
+                null,
+                \core\output\notification::NOTIFY_ERROR
+            );
         }
 
         // Generate PDF (output mode 'D' = Download).

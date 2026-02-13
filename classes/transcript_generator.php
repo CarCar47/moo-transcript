@@ -684,7 +684,7 @@ class gradereport_transcript_generator {
             $pdf->Cell(0, 6, $statustext, 0, 1, 'L');
         }
 
-        // Row 4: Graduation Date or Last Day of Attendance (right side only).
+        // Row 4: Graduation Date, Last Day of Attendance, or N/A (right side only).
         if ($this->completionstatus === 'graduated' && $this->graduationdate !== null) {
             $pdf->SetFont('helvetica', '', 10);
             $pdf->Cell(95, 6, '', 0, 0, 'L'); // Empty left side.
@@ -697,6 +697,13 @@ class gradereport_transcript_generator {
             $pdf->Cell(50, 6, 'Last Day of Attendance:', 0, 0, 'L');
             $pdf->SetFont('helvetica', 'B', 10);
             $pdf->Cell(0, 6, date('m/d/Y', $this->withdrawndate), 0, 1, 'L');
+        } else {
+            // Active or no date set — show Graduation Date: N/A.
+            $pdf->SetFont('helvetica', '', 10);
+            $pdf->Cell(95, 6, '', 0, 0, 'L'); // Empty left side.
+            $pdf->Cell(35, 6, 'Graduation Date:', 0, 0, 'L');
+            $pdf->SetFont('helvetica', 'B', 10);
+            $pdf->Cell(0, 6, 'N/A', 0, 1, 'L');
         }
 
         $pdf->Ln(5);

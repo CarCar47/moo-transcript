@@ -161,6 +161,29 @@
       </INDEXES>
     </TABLE>
 
+    <!-- Student status and dates table (v1.0.43) -->
+    <TABLE NAME="gradereport_transcript_studentstatus" COMMENT="Stores per-student per-program status and dates">
+      <FIELDS>
+        <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
+        <FIELD NAME="userid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Student user ID"/>
+        <FIELD NAME="programid" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Reference to program"/>
+        <FIELD NAME="completionstatus" TYPE="char" LENGTH="20" NOTNULL="true" SEQUENCE="false" COMMENT="Status: active, graduated, withdrawn"/>
+        <FIELD NAME="programstartdate" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Date student started the program"/>
+        <FIELD NAME="graduationdate" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Date student graduated"/>
+        <FIELD NAME="withdrawndate" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Date student withdrew (last day of attendance)"/>
+        <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+        <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
+      </FIELDS>
+      <KEYS>
+        <KEY NAME="primary" TYPE="primary" FIELDS="id"/>
+        <KEY NAME="programid" TYPE="foreign" FIELDS="programid" REFTABLE="gradereport_transcript_programs" REFFIELDS="id"/>
+      </KEYS>
+      <INDEXES>
+        <INDEX NAME="userid" UNIQUE="false" FIELDS="userid"/>
+        <INDEX NAME="user_program" UNIQUE="true" FIELDS="userid, programid"/>
+      </INDEXES>
+    </TABLE>
+
     <!-- Transfer credits table -->
     <TABLE NAME="gradereport_transcript_transfer" COMMENT="Stores custom transfer credit entries per student">
       <FIELDS>

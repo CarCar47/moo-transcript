@@ -176,6 +176,16 @@ if ($userid) {
         $programs = $DB->get_records_sql($sql, $params);
     }
 
+    // Pre-load all student status records for this user (one query for efficiency).
+    $allstatuses = [];
+    if (!empty($programs)) {
+        $statusrecords = $DB->get_records('gradereport_transcript_studentstatus',
+            ['userid' => $userid], '', 'id, programid, completionstatus, programstartdate, graduationdate, withdrawndate');
+        foreach ($statusrecords as $sr) {
+            $allstatuses[$sr->programid] = $sr;
+        }
+    }
+
     // Display programs.
     if (empty($programs)) {
         // No transcripts available.
@@ -197,6 +207,7 @@ if ($userid) {
         echo html_writer::tag('th', get_string('programname', 'gradereport_transcript'));
         echo html_writer::tag('th', get_string('school', 'gradereport_transcript'));
         echo html_writer::tag('th', get_string('programtype', 'gradereport_transcript'));
+        echo html_writer::tag('th', get_string('completionstatus', 'gradereport_transcript'), ['class' => 'text-center']);
         echo html_writer::tag('th', get_string('actions', 'core'), ['class' => 'text-center']);
         echo html_writer::end_tag('tr');
         echo html_writer::end_tag('thead');
@@ -227,6 +238,24 @@ if ($userid) {
             }
             echo html_writer::tag('td', $typename);
 
+            // Status badge.
+            $statusrecord = $allstatuses[$program->id] ?? null;
+            echo html_writer::start_tag('td', ['class' => 'text-center']);
+            if (!$statusrecord) {
+                echo html_writer::tag('span', get_string('statusnotyetset', 'gradereport_transcript'),
+                    ['class' => 'badge badge-danger']);
+            } else if ($statusrecord->completionstatus === 'active') {
+                echo html_writer::tag('span', get_string('completionstatus_active', 'gradereport_transcript'),
+                    ['class' => 'badge badge-info']);
+            } else if ($statusrecord->completionstatus === 'graduated') {
+                echo html_writer::tag('span', get_string('completionstatus_graduated', 'gradereport_transcript'),
+                    ['class' => 'badge badge-success']);
+            } else if ($statusrecord->completionstatus === 'withdrawn') {
+                echo html_writer::tag('span', get_string('completionstatus_withdrawn', 'gradereport_transcript'),
+                    ['class' => 'badge badge-warning']);
+            }
+            echo html_writer::end_tag('td');
+
             // Actions.
             echo html_writer::start_tag('td', ['class' => 'text-center']);
 
@@ -254,16 +283,22 @@ if ($userid) {
 
             echo ' ';
 
-            // Download Official PDF button.
-            $officialurl = new moodle_url('/grade/report/transcript/generate_transcript.php', [
-                'programid' => $program->id,
-                'userid' => $userid,
-                'official' => 1,
-                'action' => 'download',
-                'sesskey' => sesskey()
-            ]);
-            echo html_writer::link($officialurl, get_string('downloadofficial', 'gradereport_transcript'),
-                ['class' => 'btn btn-sm btn-success']);
+            // Download Official PDF button (gated on status being set).
+            if ($statusrecord) {
+                $officialurl = new moodle_url('/grade/report/transcript/generate_transcript.php', [
+                    'programid' => $program->id,
+                    'userid' => $userid,
+                    'official' => 1,
+                    'action' => 'download',
+                    'sesskey' => sesskey()
+                ]);
+                echo html_writer::link($officialurl, get_string('downloadofficial', 'gradereport_transcript'),
+                    ['class' => 'btn btn-sm btn-success']);
+            } else {
+                echo html_writer::tag('button', get_string('downloadofficial', 'gradereport_transcript'),
+                    ['class' => 'btn btn-sm btn-success disabled', 'disabled' => 'disabled',
+                     'title' => get_string('statusrequired', 'gradereport_transcript')]);
+            }
 
             echo ' ';
 
@@ -274,6 +309,16 @@ if ($userid) {
             ]);
             echo html_writer::link($transferurl, get_string('managetransfercredits', 'gradereport_transcript'),
                 ['class' => 'btn btn-sm btn-info']);
+
+            echo ' ';
+
+            // Manage Status & Dates button.
+            $statusurl = new moodle_url('/grade/report/transcript/manage_student_status.php', [
+                'programid' => $program->id,
+                'userid' => $userid
+            ]);
+            echo html_writer::link($statusurl, get_string('managestatus', 'gradereport_transcript'),
+                ['class' => 'btn btn-sm btn-warning']);
 
             echo html_writer::end_tag('td');
             echo html_writer::end_tag('tr');

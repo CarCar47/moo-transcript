@@ -605,6 +605,40 @@ function xmldb_gradereport_transcript_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2025110109, 'gradereport', 'transcript');
     }
 
+    // Upgrade to version 2025110110 - v1.0.43: Add student status table for per-student per-program status/dates.
+    if ($oldversion < 2025110110) {
+
+        // Define table gradereport_transcript_studentstatus to be created.
+        $table = new xmldb_table('gradereport_transcript_studentstatus');
+
+        // Adding fields to table gradereport_transcript_studentstatus.
+        $table->add_field('id', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, XMLDB_SEQUENCE, null);
+        $table->add_field('userid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('programid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('completionstatus', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, null);
+        $table->add_field('programstartdate', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('graduationdate', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('withdrawndate', XMLDB_TYPE_INTEGER, '10', null, null, null, null);
+        $table->add_field('timecreated', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+        $table->add_field('timemodified', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, '0');
+
+        // Adding keys to table gradereport_transcript_studentstatus.
+        $table->add_key('primary', XMLDB_KEY_PRIMARY, ['id']);
+        $table->add_key('programid', XMLDB_KEY_FOREIGN, ['programid'], 'gradereport_transcript_programs', ['id']);
+
+        // Adding indexes to table gradereport_transcript_studentstatus.
+        $table->add_index('userid', XMLDB_INDEX_NOTUNIQUE, ['userid']);
+        $table->add_index('user_program', XMLDB_INDEX_UNIQUE, ['userid', 'programid']);
+
+        // Conditionally launch create table for gradereport_transcript_studentstatus.
+        if (!$dbman->table_exists($table)) {
+            $dbman->create_table($table);
+        }
+
+        // Transcript savepoint reached.
+        upgrade_plugin_savepoint(true, 2025110110, 'gradereport', 'transcript');
+    }
+
     return true;
 }
 
