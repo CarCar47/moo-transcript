@@ -275,6 +275,9 @@ $string['school'] = 'School';
 // Grade display strings.
 $string['grade'] = 'Grade';
 $string['gradepercentage'] = 'Percentage';
+$string['showpercentagegrade'] = 'Show Percentage Grade';
+$string['showpercentagegrade_label'] = 'Display percentage alongside letter grade (e.g., "A+ (100%)")';
+$string['showpercentagegrade_help'] = 'When enabled, grades on transcripts will display the percentage alongside the letter grade, for example "A+ (100%)" instead of just "A+". Only applies to institutional and category-mapped grades. Transfer credits always show letter grade only.';
 $string['gradeletter'] = 'Letter Grade';
 $string['gpa'] = 'GPA';
 $string['cumulativegpa'] = 'Cumulative GPA';

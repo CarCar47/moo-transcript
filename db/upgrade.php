@@ -639,6 +639,20 @@ function xmldb_gradereport_transcript_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2025110110, 'gradereport', 'transcript');
     }
 
+    // v1.0.45: Add showpercentagegrade setting to schools table.
+    if ($oldversion < 2025110112) {
+
+        $table = new xmldb_table('gradereport_transcript_schools');
+        $field = new xmldb_field('showpercentagegrade', XMLDB_TYPE_INTEGER, '1', null, XMLDB_NOTNULL, null, '0', 'logo');
+
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Transcript savepoint reached.
+        upgrade_plugin_savepoint(true, 2025110112, 'gradereport', 'transcript');
+    }
+
     return true;
 }
 

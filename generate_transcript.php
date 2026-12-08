@@ -295,8 +295,8 @@ try {
             }
 
             echo html_writer::start_tag('tr');
-            echo html_writer::tag('td', $coursename);
-            echo html_writer::tag('td', $coursedata->gradeletter ?? 'N/A', ['class' => 'text-center']);
+            echo html_writer::tag('td', s($coursename));
+            echo html_writer::tag('td', s($generator->format_grade_display($coursedata->gradeletter, $coursedata->gradepercentage)), ['class' => 'text-center']);
 
             if ($program->type === 'hourbased') {
                 $rowtotal = $mapping->theoryhours + $mapping->labhours + $mapping->clinicalhours;

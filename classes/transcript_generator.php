@@ -138,6 +138,29 @@ class gradereport_transcript_generator {
     }
 
     /**
+     * Format grade display string, optionally including percentage.
+     *
+     * When the school's showpercentagegrade setting is enabled, grades display
+     * as "A+ (100%)" instead of just "A+". Transfer credits and grades without
+     * a percentage always show letter-only.
+     *
+     * @param string|null $gradeletter The letter grade (e.g., "A+", "B(T)")
+     * @param float|null $gradepercentage The percentage grade (e.g., 95.5)
+     * @return string Formatted grade string
+     */
+    public function format_grade_display(?string $gradeletter, ?float $gradepercentage): string {
+        $display = $gradeletter ?: 'N/A';
+
+        if (!empty($this->school->showpercentagegrade)
+            && $gradepercentage !== null
+            && $display !== 'N/A') {
+            $display .= ' (' . round($gradepercentage) . '%)';
+        }
+
+        return $display;
+    }
+
+    /**
      * Set program completion dates (for official transcripts)
      *
      * @param int|null $startdate Program start date (Unix timestamp)
@@ -464,7 +487,8 @@ class gradereport_transcript_generator {
 
                                 // Calculate percentage.
                                 if ($gradeitem->grademax > 0) {
-                                    $gradepercentage = ($gradevalue / $gradeitem->grademax) * 100;
+                                    $gradepercentage = (($gradevalue - $gradeitem->grademin) /
+                                                       ($gradeitem->grademax - $gradeitem->grademin)) * 100;
                                 }
                             }
                         }
@@ -661,11 +685,10 @@ class gradereport_transcript_generator {
         $pdf->SetFont('helvetica', 'B', 10);
         $pdf->Cell(0, 6, $this->user->email, 0, 1, 'L');
 
-        // Row 3: Student Status (left) | Start Date (right).
+        // Row 3: Student Status (full width).
         $pdf->SetFont('helvetica', '', 10);
         $pdf->Cell(55, 6, 'Student Status:', 0, 0, 'L');
         $pdf->SetFont('helvetica', 'B', 10);
-        // Determine status display text.
         if ($this->completionstatus === 'graduated') {
             $statustext = 'Graduate';
         } else if ($this->completionstatus === 'withdrawn') {
@@ -673,35 +696,30 @@ class gradereport_transcript_generator {
         } else {
             $statustext = 'Active';
         }
+        $pdf->Cell(0, 6, $statustext, 0, 1, 'L');
+
+        // Row 4: Start Date (full width, only if set).
         if ($this->programstartdate !== null) {
-            // Status on left, Start Date on right.
-            $pdf->Cell(40, 6, $statustext, 0, 0, 'L');
             $pdf->SetFont('helvetica', '', 10);
-            $pdf->Cell(35, 6, 'Start Date:', 0, 0, 'L');
+            $pdf->Cell(55, 6, 'Start Date:', 0, 0, 'L');
             $pdf->SetFont('helvetica', 'B', 10);
             $pdf->Cell(0, 6, date('m/d/Y', $this->programstartdate), 0, 1, 'L');
-        } else {
-            $pdf->Cell(0, 6, $statustext, 0, 1, 'L');
         }
 
-        // Row 4: Graduation Date, Last Day of Attendance, or N/A (right side only).
+        // Row 5: Graduation Date, Last Day of Attendance, or N/A (full width).
         if ($this->completionstatus === 'graduated' && $this->graduationdate !== null) {
             $pdf->SetFont('helvetica', '', 10);
-            $pdf->Cell(95, 6, '', 0, 0, 'L'); // Empty left side.
-            $pdf->Cell(35, 6, 'Graduation Date:', 0, 0, 'L');
+            $pdf->Cell(55, 6, 'Graduation Date:', 0, 0, 'L');
             $pdf->SetFont('helvetica', 'B', 10);
             $pdf->Cell(0, 6, date('m/d/Y', $this->graduationdate), 0, 1, 'L');
         } else if ($this->completionstatus === 'withdrawn' && $this->withdrawndate !== null) {
             $pdf->SetFont('helvetica', '', 10);
-            $pdf->Cell(95, 6, '', 0, 0, 'L'); // Empty left side.
-            $pdf->Cell(50, 6, 'Last Day of Attendance:', 0, 0, 'L');
+            $pdf->Cell(55, 6, 'Last Day of Attendance:', 0, 0, 'L');
             $pdf->SetFont('helvetica', 'B', 10);
             $pdf->Cell(0, 6, date('m/d/Y', $this->withdrawndate), 0, 1, 'L');
         } else {
-            // Active or no date set — show Graduation Date: N/A.
             $pdf->SetFont('helvetica', '', 10);
-            $pdf->Cell(95, 6, '', 0, 0, 'L'); // Empty left side.
-            $pdf->Cell(35, 6, 'Graduation Date:', 0, 0, 'L');
+            $pdf->Cell(55, 6, 'Graduation Date:', 0, 0, 'L');
             $pdf->SetFont('helvetica', 'B', 10);
             $pdf->Cell(0, 6, 'N/A', 0, 1, 'L');
         }
@@ -839,7 +857,7 @@ class gradereport_transcript_generator {
 
                 $html .= '<tr>';
                 $html .= '<td align="left">' . $coursename . '</td>';
-                $html .= '<td align="center">' . ($coursedata->gradeletter ?? 'N/A') . '</td>';
+                $html .= '<td align="center">' . htmlspecialchars($this->format_grade_display($coursedata->gradeletter, $coursedata->gradepercentage)) . '</td>';
 
                 if ($showhour1) {
                     $html .= '<td align="center">' . number_format($hour1, 1) . '</td>';
@@ -1001,7 +1019,7 @@ class gradereport_transcript_generator {
 
             $html .= '<tr>';
             $html .= '<td align="left">' . $coursename . '</td>';
-            $html .= '<td align="center">' . ($coursedata->gradeletter ?? 'N/A') . '</td>';
+            $html .= '<td align="center">' . htmlspecialchars($this->format_grade_display($coursedata->gradeletter, $coursedata->gradepercentage)) . '</td>';
 
             if ($showhour1) {
                 $html .= '<td align="center">' . number_format($hour1, 1) . '</td>';
@@ -1158,7 +1176,7 @@ class gradereport_transcript_generator {
 
                     $html .= '<tr>';
                     $html .= '<td align="left">' . $coursename . '</td>';
-                    $html .= '<td align="center">' . htmlspecialchars($coursedata->gradeletter ?? 'N/A') . '</td>';
+                    $html .= '<td align="center">' . htmlspecialchars($this->format_grade_display($coursedata->gradeletter, $coursedata->gradepercentage)) . '</td>';
                     $html .= '<td align="center">' . number_format($mapping->credits, 1) . '</td>';
                     $html .= '<td align="center">N/A</td>';
                     $html .= '</tr>';
@@ -1217,7 +1235,7 @@ class gradereport_transcript_generator {
 
                 $html .= '<tr>';
                 $html .= '<td align="left">' . $coursename . '</td>';
-                $html .= '<td align="center">' . htmlspecialchars($coursedata->gradeletter ?? 'N/A') . '</td>';
+                $html .= '<td align="center">' . htmlspecialchars($this->format_grade_display($coursedata->gradeletter, $coursedata->gradepercentage)) . '</td>';
                 $html .= '<td align="center">' . number_format($mapping->credits, 1) . '</td>';
                 $html .= '<td align="center">' . $qpdisplay . '</td>';
                 $html .= '</tr>';
@@ -1296,7 +1314,7 @@ class gradereport_transcript_generator {
 
             $html .= '<tr>';
             $html .= '<td align="left">' . $coursename . '</td>';
-            $html .= '<td align="center">' . ($coursedata->gradeletter ?? 'N/A') . '</td>';
+            $html .= '<td align="center">' . htmlspecialchars($this->format_grade_display($coursedata->gradeletter, $coursedata->gradepercentage)) . '</td>';
             $html .= '<td align="center">' . number_format($mapping->ceuvalue, 2) . '</td>';
             $html .= '</tr>';
 

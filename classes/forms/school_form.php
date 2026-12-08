@@ -83,6 +83,14 @@ class school_form extends \moodleform {
             null, $this->get_filemanager_options());
         $mform->addHelpButton('logo', 'schoollogo', 'gradereport_transcript');
 
+        // Show percentage grade setting.
+        $mform->addElement('advcheckbox', 'showpercentagegrade',
+            get_string('showpercentagegrade', 'gradereport_transcript'),
+            get_string('showpercentagegrade_label', 'gradereport_transcript'));
+        $mform->setDefault('showpercentagegrade', 0);
+        $mform->setType('showpercentagegrade', PARAM_INT);
+        $mform->addHelpButton('showpercentagegrade', 'showpercentagegrade', 'gradereport_transcript');
+
         // Action buttons.
         $this->add_action_buttons(true, get_string('savechanges'));
     }
