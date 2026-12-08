@@ -68,7 +68,8 @@ Upload the backed-up plugin folder over the new one. If the upgrade changed tabl
 Site administration > Grades > Academic Transcripts & CEU Certificates > Manage Schools > Edit:
 
 - **Show Percentage Grade** (v1.0.45): "A (91%)" instead of "A".
-- **Signer's Printed Name, Signer's Title, Signature Image** (v1.0.47): with a name set, every official
-  transcript for the school ends with a signature block (signature image, line, printed name, title, and
-  the date the PDF was generated). Without an image a blank line is printed to sign by hand. Upload the
-  signature as a PNG with no line under it; the transcript draws the line.
+- **Signer's Printed Name, Signer's Title, Signature Block Image** (v1.0.47, image rule v1.0.48): every
+  official transcript for the school ends with a signature block and the date the PDF was generated. With an
+  image, upload the school's COMPLETE signature block (signature, line, name and title, transparent PNG): it
+  is printed as is and the name and title fields are not printed. Without an image, a blank line to sign by
+  hand is printed with the name and title below it (shown only when a name is set).

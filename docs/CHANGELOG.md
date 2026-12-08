@@ -5,6 +5,16 @@ All notable changes to the Academic Transcripts & CEU Certificates plugin will b
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.0.48] - 2026-12-08
+
+### Changed
+- **Signature block image** (version 2025110115, no database change). The uploaded image is now the school's
+  complete signature block (signature, line, name and title, as the school prints it) and is placed as is on
+  the left; the plugin no longer draws its own signature line, name or title when an image is uploaded. The
+  date line on the right sits level with the middle of the image. Without an image the 1.0.47 layout is
+  unchanged (line to sign by hand, printed name and title). Reason: a signature cut away from its line looked
+  cropped on the PDF. School form label is now "Signature Block Image"; help texts updated.
+
 ## [1.0.47] - 2026-12-08
 
 ### Added

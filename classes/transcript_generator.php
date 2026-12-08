@@ -1359,7 +1359,7 @@ class gradereport_transcript_generator {
             $pdf->Cell(90, 5, 'Issue Date: ' . date('F d, Y', $this->issuedate), 0, 0, 'L');
             $pdf->Cell(90, 5, 'Verification Code: ' . $this->verificationcode, 0, 1, 'R');
 
-            // Signature block (v1.0.47): signature, printed name, title and date.
+            // Signature block (v1.0.47, v1.0.48): the school's signature block image or a line with name and title, and the date.
             $this->add_signature_block($pdf);
         } else {
             $pdf->SetFont('helvetica', 'I', 9);
@@ -2001,64 +2001,70 @@ class gradereport_transcript_generator {
      * Add the signature block to an official transcript (v1.0.47)
      *
      * Florida licensing boards (e.g. the Board of Massage Therapy) require the transcript
-     * to be signed and to show the printed name of the signer and the date. Rendered only
-     * when the school has a signer's name set; the signature image is optional (without it
-     * a blank line is printed to sign by hand). The date is the date the PDF is generated.
+     * to be signed and to show the printed name of the signer and the date. The date is
+     * the date the PDF is generated.
      *
-     * Layout: signature over a line, printed name and title below (left);
-     * date over a line with "Date" below (right).
+     * With a signature image (v1.0.48): the image is the complete signature block as the
+     * school prints it (signature, line, name and title) and is placed as is on the left;
+     * the name and title fields are not printed. Without an image (v1.0.47 layout): a line
+     * to sign by hand with the printed name and title below, shown only when a name is set.
+     * Right side in both cases: the date over a line with "Date" below.
      *
      * @param pdf $pdf PDF object
      */
     protected function add_signature_block($pdf) {
-        if (empty($this->school->signatoryname)) {
+        $siginfo = $this->get_school_signature_path();
+        if ($siginfo === null && empty($this->school->signatoryname)) {
             return;
         }
 
-        $sigheight = 18;   // Space above the signature line, in mm.
-        $blockheight = $sigheight + 16;
         $leftx = 15;
         $linewidth = 80;
         $datex = 135;
         $datewidth = 60;
 
+        if ($siginfo !== null) {
+            // The whole block is the image; the date line sits level with its middle.
+            $dims = $this->calculate_logo_dimensions($siginfo['width'], $siginfo['height'], 70, 24);
+            $blockheight = max($dims['height'], 14) + 2;
+        } else {
+            $sigheight = 18;   // Space above the signature line, in mm.
+            $blockheight = $sigheight + 16;
+        }
+
         $pdf->Ln(6);
         $this->ensure_minimum_space($pdf, $blockheight);
         $top = $pdf->GetY();
-        $liney = $top + $sigheight;
 
-        // Signature image, seated on the line.
-        $siginfo = $this->get_school_signature_path();
+        // Lines first, then text (as in v1.0.47).
+        $pdf->SetLineWidth(0.3);
         if ($siginfo !== null) {
-            $dims = $this->calculate_logo_dimensions($siginfo['width'], $siginfo['height'], 70, $sigheight - 1);
-            $pdf->Image($siginfo['path'], $leftx + 2, $liney - $dims['height'] - 0.5, $dims['width'], $dims['height']);
+            $liney = $top + max($dims['height'], 14) / 2;
+            $pdf->Line($datex, $liney, $datex + $datewidth, $liney);
+            $pdf->Image($siginfo['path'], $leftx, $top, $dims['width'], $dims['height']);
+        } else {
+            $liney = $top + $sigheight;
+            $pdf->Line($leftx, $liney, $leftx + $linewidth, $liney);
+            $pdf->Line($datex, $liney, $datex + $datewidth, $liney);
+
+            // Printed name and title under the signature line.
+            $pdf->SetXY($leftx, $liney + 1);
+            $pdf->SetFont('helvetica', 'B', 10);
+            $pdf->Cell($linewidth, 5, $this->school->signatoryname, 0, 0, 'L');
+            if (!empty($this->school->signatorytitle)) {
+                $pdf->SetXY($leftx, $liney + 6);
+                $pdf->SetFont('helvetica', '', 9);
+                $pdf->Cell($linewidth, 5, $this->school->signatorytitle, 0, 0, 'L');
+            }
         }
 
-        // Signature line and date line.
-        $pdf->SetLineWidth(0.3);
-        $pdf->Line($leftx, $liney, $leftx + $linewidth, $liney);
-        $pdf->Line($datex, $liney, $datex + $datewidth, $liney);
-
-        // Date value above its line.
+        // Date over its line, "Date" below.
         $pdf->SetFont('helvetica', '', 10);
         $pdf->SetXY($datex, $liney - 6);
         $pdf->Cell($datewidth, 5, date('m/d/Y'), 0, 0, 'C');
-
-        // Printed name and title under the signature line.
-        $pdf->SetXY($leftx, $liney + 1);
-        $pdf->SetFont('helvetica', 'B', 10);
-        $pdf->Cell($linewidth, 5, $this->school->signatoryname, 0, 0, 'L');
-
-        // "Date" label under the date line.
         $pdf->SetFont('helvetica', '', 9);
         $pdf->SetXY($datex, $liney + 1);
         $pdf->Cell($datewidth, 5, get_string('signaturedate', 'gradereport_transcript'), 0, 0, 'C');
-
-        if (!empty($this->school->signatorytitle)) {
-            $pdf->SetXY($leftx, $liney + 6);
-            $pdf->SetFont('helvetica', '', 9);
-            $pdf->Cell($linewidth, 5, $this->school->signatorytitle, 0, 0, 'L');
-        }
 
         $pdf->SetY($top + $blockheight);
     }

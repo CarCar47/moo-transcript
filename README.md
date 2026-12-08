@@ -11,7 +11,7 @@
 **Plugin Type:** Grade Report (`gradereport_transcript`)
 **Moodle Version:** 4.4 to 5.1
 **PHP Version:** 8.2+
-**Version:** 1.0.47 (2025110114)
+**Version:** 1.0.48 (2025110115)
 **License:** GNU GPL v3 or later
 
 ## Description
@@ -35,7 +35,7 @@ A comprehensive Moodle plugin that generates official academic transcripts and C
 - Public certificate verification
 - FERPA/GDPR compliant (Privacy API implemented)
 - Official and unofficial transcript generation
-- Signature block on official transcripts (signature image, printed name, title, date), set per school
+- Signature block on official transcripts, set per school: the school's signature block image (signature, line, name, title) or a line with the printed name and title, plus the date
 - Transcript request workflow with approval
 
 ## System Requirements
