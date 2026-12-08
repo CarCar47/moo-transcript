@@ -73,6 +73,9 @@ class gradereport_transcript_generator {
     /** @var string|null Temporary path to school logo file */
     protected $logotemppath = null;
 
+    /** @var array|false|null Signature image info (null = not loaded yet, false = none uploaded) */
+    protected $signaturetemppath = null;
+
     /** @var int|null Program start date (Unix timestamp) */
     protected $programstartdate = null;
 
@@ -1355,6 +1358,9 @@ class gradereport_transcript_generator {
             $pdf->SetFont('helvetica', '', 8);
             $pdf->Cell(90, 5, 'Issue Date: ' . date('F d, Y', $this->issuedate), 0, 0, 'L');
             $pdf->Cell(90, 5, 'Verification Code: ' . $this->verificationcode, 0, 1, 'R');
+
+            // Signature block (v1.0.47): signature, printed name, title and date.
+            $this->add_signature_block($pdf);
         } else {
             $pdf->SetFont('helvetica', 'I', 9);
             $pdf->Cell(0, 6, get_string('unofficialdisclaimer', 'gradereport_transcript'), 0, 1, 'C');
@@ -1934,5 +1940,126 @@ class gradereport_transcript_generator {
                 @unlink($this->logotemppath['path']);
             }
         }
+
+        // Clean up temporary signature file (v1.0.47).
+        if (is_array($this->signaturetemppath)) {
+            if (isset($this->signaturetemppath['path']) && file_exists($this->signaturetemppath['path'])) {
+                @unlink($this->signaturetemppath['path']);
+            }
+        }
+    }
+
+    /**
+     * Get the school's signature image path and dimensions for use in PDF (v1.0.47)
+     *
+     * Same method as get_school_logo_path(): the file comes from Moodle's File API
+     * (component gradereport_transcript, file area schoolsignature, item ID = school ID)
+     * and is copied to a temporary file because TCPDF needs a file path.
+     *
+     * @return array|null Array with 'path', 'width', 'height', or null if no signature exists
+     */
+    public function get_school_signature_path() {
+        if ($this->signaturetemppath !== null) {
+            return $this->signaturetemppath === false ? null : $this->signaturetemppath;
+        }
+
+        $fs = get_file_storage();
+        $context = context_system::instance();
+        $files = $fs->get_area_files(
+            $context->id,
+            'gradereport_transcript',
+            'schoolsignature',
+            $this->school->id,
+            'filename',
+            false
+        );
+
+        if (empty($files)) {
+            $this->signaturetemppath = false;
+            return null;
+        }
+
+        $file = reset($files);
+        $temppath = $file->copy_content_to_temp();
+        $imagesize = getimagesize($temppath);
+        if ($imagesize === false) {
+            @unlink($temppath);
+            $this->signaturetemppath = false;
+            return null;
+        }
+
+        $this->signaturetemppath = [
+            'path' => $temppath,
+            'width' => $imagesize[0],
+            'height' => $imagesize[1],
+        ];
+
+        return $this->signaturetemppath;
+    }
+
+    /**
+     * Add the signature block to an official transcript (v1.0.47)
+     *
+     * Florida licensing boards (e.g. the Board of Massage Therapy) require the transcript
+     * to be signed and to show the printed name of the signer and the date. Rendered only
+     * when the school has a signer's name set; the signature image is optional (without it
+     * a blank line is printed to sign by hand). The date is the date the PDF is generated.
+     *
+     * Layout: signature over a line, printed name and title below (left);
+     * date over a line with "Date" below (right).
+     *
+     * @param pdf $pdf PDF object
+     */
+    protected function add_signature_block($pdf) {
+        if (empty($this->school->signatoryname)) {
+            return;
+        }
+
+        $sigheight = 18;   // Space above the signature line, in mm.
+        $blockheight = $sigheight + 16;
+        $leftx = 15;
+        $linewidth = 80;
+        $datex = 135;
+        $datewidth = 60;
+
+        $pdf->Ln(6);
+        $this->ensure_minimum_space($pdf, $blockheight);
+        $top = $pdf->GetY();
+        $liney = $top + $sigheight;
+
+        // Signature image, seated on the line.
+        $siginfo = $this->get_school_signature_path();
+        if ($siginfo !== null) {
+            $dims = $this->calculate_logo_dimensions($siginfo['width'], $siginfo['height'], 70, $sigheight - 1);
+            $pdf->Image($siginfo['path'], $leftx + 2, $liney - $dims['height'] - 0.5, $dims['width'], $dims['height']);
+        }
+
+        // Signature line and date line.
+        $pdf->SetLineWidth(0.3);
+        $pdf->Line($leftx, $liney, $leftx + $linewidth, $liney);
+        $pdf->Line($datex, $liney, $datex + $datewidth, $liney);
+
+        // Date value above its line.
+        $pdf->SetFont('helvetica', '', 10);
+        $pdf->SetXY($datex, $liney - 6);
+        $pdf->Cell($datewidth, 5, date('m/d/Y'), 0, 0, 'C');
+
+        // Printed name and title under the signature line.
+        $pdf->SetXY($leftx, $liney + 1);
+        $pdf->SetFont('helvetica', 'B', 10);
+        $pdf->Cell($linewidth, 5, $this->school->signatoryname, 0, 0, 'L');
+
+        // "Date" label under the date line.
+        $pdf->SetFont('helvetica', '', 9);
+        $pdf->SetXY($datex, $liney + 1);
+        $pdf->Cell($datewidth, 5, get_string('signaturedate', 'gradereport_transcript'), 0, 0, 'C');
+
+        if (!empty($this->school->signatorytitle)) {
+            $pdf->SetXY($leftx, $liney + 6);
+            $pdf->SetFont('helvetica', '', 9);
+            $pdf->Cell($linewidth, 5, $this->school->signatorytitle, 0, 0, 'L');
+        }
+
+        $pdf->SetY($top + $blockheight);
     }
 }

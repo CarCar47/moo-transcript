@@ -3,15 +3,15 @@
 > **⚠️ IMPORTANT - System Separation Notice**
 >
 > This is a **Moodle LMS Plugin** only. It is NOT part of the cor4edu-sms (Student Management System).
-> - **This Plugin** is for the **Moodle LMS** (located at `C:\Users\c_clo\OneDrive\Personal\Coding\moodle-VM`)
+> - **This Plugin** is for the **Moodle LMS**. Production: Professional Career School's Moodle, https://academy.edupcs.com (HostGator; see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))
 > - **Separate System:** cor4edu-sms (located at `C:\Users\c_clo\OneDrive\Personal\Coding\cor4edu-sms`)
 >
 > These are completely independent systems with separate builds, deployments, and repositories.
 
 **Plugin Type:** Grade Report (`gradereport_transcript`)
-**Moodle Version:** 5.1+
+**Moodle Version:** 4.4 to 5.1
 **PHP Version:** 8.2+
-**Version:** 1.0.0
+**Version:** 1.0.47 (2025110114)
 **License:** GNU GPL v3 or later
 
 ## Description
@@ -35,23 +35,24 @@ A comprehensive Moodle plugin that generates official academic transcripts and C
 - Public certificate verification
 - FERPA/GDPR compliant (Privacy API implemented)
 - Official and unofficial transcript generation
+- Signature block on official transcripts (signature image, printed name, title, date), set per school
 - Transcript request workflow with approval
 
 ## System Requirements
 
-- **Moodle:** 5.1 or higher
+- **Moodle:** 4.4 to 5.1
 - **PHP:** 8.2.0 or higher (64-bit)
 - **PHP Extensions:** sodium, zlib
 - **Optional:** PDFtk (for advanced PDF form filling)
 
 ## Installation
 
-See [INSTALLATION.md](INSTALLATION.md) for detailed setup instructions.
+See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for the production server and the update steps.
 
 ## Quick Start
 
 1. Install plugin via ZIP upload or manual installation
-2. Add your school information (Site admin → Reports → Transcripts → Schools)
+2. Add your school information (Site administration → Grades → Academic Transcripts & CEU Certificates → Manage Schools)
 3. Create a grading scale (or use default)
 4. Add a program and upload PDF template
 5. Map courses to PDF form fields
@@ -59,15 +60,14 @@ See [INSTALLATION.md](INSTALLATION.md) for detailed setup instructions.
 
 ## Documentation
 
-- [Admin Guide](docs/ADMIN_GUIDE.md) - How to configure programs and templates
-- [User Guide](docs/USER_GUIDE.md) - How students access transcripts
-- [Developer Guide](docs/DEVELOPER.md) - Plugin architecture and customization
+- [Deployment Guide](docs/DEPLOYMENT.md) - Production server, backup, update and rollback steps
+- [Changelog](docs/CHANGELOG.md) - Changes by version
 
 ## Support
 
 For issues, feature requests, or questions:
 - Email: support@cor4edu.com
-- GitHub: https://github.com/cor4edu/moodle-gradereport_transcript
+- GitHub: https://github.com/CarCar47/moo-transcript
 
 ## License
 
@@ -76,4 +76,4 @@ This program is free software: you can redistribute it and/or modify it under th
 ## Credits
 
 Developed by COR4EDU
-Built for Moodle 5.1 following official plugin standards
+Built for Moodle 4.4 to 5.1 following official plugin standards

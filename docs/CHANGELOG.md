@@ -5,7 +5,48 @@ All notable changes to the Academic Transcripts & CEU Certificates plugin will b
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [1.0.34] - 2025-01-14
+## [1.0.47] - 2026-12-08
+
+### Added
+- **Signature block on official transcripts** (version 2025110114). Florida licensing boards require the
+  transcript to be signed and to show the signer's printed name and the date (the Board of Massage Therapy
+  returned a PCS transcript on 12/08/2026 for missing all three).
+  - New school fields `signatoryname` and `signatorytitle` (upgrade step 2025110114) and a Signature Image
+    upload (file area `schoolsignature`) on the school form.
+  - `add_signature_block()` renders after the issue date line on every official transcript (hour-based,
+    credit-based, CEU) when the school has a signer's name: signature image seated on the line, printed name
+    and title below, the generation date over a second line labeled "Date". No image: blank line to sign by hand.
+    Moves to the next page when less than 34 mm remains.
+
+### Changed
+- `docs/DEPLOYMENT.md` rewritten for the production server (PCS, HostGator cPanel); the Google Cloud demo
+  guide moved to `docs/archive/`.
+
+## [1.0.44] to [1.0.46] - 2026 (committed 2026-12-08)
+
+### Changed
+- 1.0.44: Student info rows stacked in one column (name, email, status, start date, graduation date or last
+  day of attendance).
+- 1.0.45: Per-school "Show Percentage Grade" setting (`showpercentagegrade`, version 2025110112);
+  `format_grade_display()` used by all five PDF render locations and the HTML preview.
+
+### Fixed
+- 1.0.46 (version 2025110113): empty grade letters, course-mapped percentage uses `grademin`,
+  HTML escaping of grades and course names, redundant school query removed.
+
+## [1.0.39] to [1.0.43] - 2026-02-13
+
+- 1.0.39: Missing user name fields and undefined schoolid fixed.
+- 1.0.40: Page 2 academic policies redesigned as custom sortable sections.
+- 1.0.41: GPA calculation fixes (zero weights, nulls, WF exclusion).
+- 1.0.42: Credential type on programs; student info redesign; issue date kept across regenerations.
+- 1.0.43: Per-student, per-program status and dates; official download requires a status.
+
+## [1.0.38] - 2026-01-15
+
+- Multiple bug fixes and PDF pagination.
+
+## [1.0.34] - 2026-01-14
 
 ### Changed
 - **Multi-version Moodle support** - Lowered minimum Moodle requirement from 5.1 to 4.4

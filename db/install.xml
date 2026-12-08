@@ -14,6 +14,8 @@
         <FIELD NAME="website" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="School website URL"/>
         <FIELD NAME="logo" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Path to school logo file"/>
         <FIELD NAME="showpercentagegrade" TYPE="int" LENGTH="1" NOTNULL="true" DEFAULT="0" SEQUENCE="false" COMMENT="Show percentage alongside letter grade on transcripts (1=yes, 0=no)"/>
+        <FIELD NAME="signatoryname" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Printed name of the person who signs official transcripts"/>
+        <FIELD NAME="signatorytitle" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false" COMMENT="Title of the person who signs official transcripts"/>
         <FIELD NAME="timecreated" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
         <FIELD NAME="timemodified" TYPE="int" LENGTH="10" NOTNULL="true" DEFAULT="0" SEQUENCE="false"/>
       </FIELDS>

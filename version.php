@@ -24,9 +24,9 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version   = 2025110113;               // The current plugin version (Date: YYYYMMDDXX).
+$plugin->version   = 2025110114;               // The current plugin version (Date: YYYYMMDDXX).
 $plugin->requires  = 2024042200;               // Requires Moodle 4.4 minimum.
 $plugin->supported = [404, 501];               // Supports Moodle 4.4 through 5.1.
 $plugin->component = 'gradereport_transcript'; // Full name of the plugin (used for diagnostics).
 $plugin->maturity  = MATURITY_BETA;
-$plugin->release   = '1.0.46';                 // Fix grade display bugs, XSS escaping, remove redundant query.
+$plugin->release   = '1.0.47';                 // Signature block (signature, printed name, title, date) on official transcripts.

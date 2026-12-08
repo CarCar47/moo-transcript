@@ -653,6 +653,25 @@ function xmldb_gradereport_transcript_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2025110112, 'gradereport', 'transcript');
     }
 
+    // v1.0.47: Add signer name and title to schools table (signature block on official transcripts).
+    if ($oldversion < 2025110114) {
+
+        $table = new xmldb_table('gradereport_transcript_schools');
+
+        $field = new xmldb_field('signatoryname', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'showpercentagegrade');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        $field = new xmldb_field('signatorytitle', XMLDB_TYPE_CHAR, '255', null, null, null, null, 'signatoryname');
+        if (!$dbman->field_exists($table, $field)) {
+            $dbman->add_field($table, $field);
+        }
+
+        // Transcript savepoint reached.
+        upgrade_plugin_savepoint(true, 2025110114, 'gradereport', 'transcript');
+    }
+
     return true;
 }
 

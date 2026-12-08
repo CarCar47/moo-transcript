@@ -91,6 +91,21 @@ class school_form extends \moodleform {
         $mform->setType('showpercentagegrade', PARAM_INT);
         $mform->addHelpButton('showpercentagegrade', 'showpercentagegrade', 'gradereport_transcript');
 
+        // Signature block on official transcripts (v1.0.47).
+        $mform->addElement('text', 'signatoryname', get_string('signatoryname', 'gradereport_transcript'),
+            ['size' => '60']);
+        $mform->setType('signatoryname', PARAM_TEXT);
+        $mform->addHelpButton('signatoryname', 'signatoryname', 'gradereport_transcript');
+
+        $mform->addElement('text', 'signatorytitle', get_string('signatorytitle', 'gradereport_transcript'),
+            ['size' => '60']);
+        $mform->setType('signatorytitle', PARAM_TEXT);
+        $mform->addHelpButton('signatorytitle', 'signatorytitle', 'gradereport_transcript');
+
+        $mform->addElement('filemanager', 'signatureimage', get_string('signatureimage', 'gradereport_transcript'),
+            null, $this->get_filemanager_options());
+        $mform->addHelpButton('signatureimage', 'signatureimage', 'gradereport_transcript');
+
         // Action buttons.
         $this->add_action_buttons(true, get_string('savechanges'));
     }

@@ -117,6 +117,16 @@ if ($action === 'add' || $action === 'edit') {
                 ['subdirs' => 0, 'maxfiles' => 1]
             );
 
+            // Handle signature image upload (v1.0.47).
+            file_save_draft_area_files(
+                $data->signatureimage,
+                context_system::instance()->id,
+                'gradereport_transcript',
+                'schoolsignature',
+                $schoolid,
+                ['subdirs' => 0, 'maxfiles' => 1]
+            );
+
             redirect($returnurl, get_string('schoolupdated', 'gradereport_transcript'), null,
                 \core\output\notification::NOTIFY_SUCCESS);
         } else {
@@ -136,6 +146,16 @@ if ($action === 'add' || $action === 'edit') {
                 context_system::instance()->id,
                 'gradereport_transcript',
                 'schoollogo',
+                $newid,
+                ['subdirs' => 0, 'maxfiles' => 1]
+            );
+
+            // Handle signature image upload (v1.0.47).
+            file_save_draft_area_files(
+                $data->signatureimage,
+                context_system::instance()->id,
+                'gradereport_transcript',
+                'schoolsignature',
                 $newid,
                 ['subdirs' => 0, 'maxfiles' => 1]
             );
@@ -165,6 +185,18 @@ if ($action === 'add' || $action === 'edit') {
             ['subdirs' => 0, 'maxfiles' => 1]
         );
         $school->logo = $draftitemid;
+
+        // Prepare signature image filemanager (v1.0.47).
+        $sigdraftitemid = file_get_submitted_draft_itemid('signatureimage');
+        file_prepare_draft_area(
+            $sigdraftitemid,
+            context_system::instance()->id,
+            'gradereport_transcript',
+            'schoolsignature',
+            $schoolid,
+            ['subdirs' => 0, 'maxfiles' => 1]
+        );
+        $school->signatureimage = $sigdraftitemid;
 
         $mform->set_data($school);
     } else {
