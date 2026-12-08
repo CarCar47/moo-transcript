@@ -1,6 +1,6 @@
 # Plugin Deployment Guide - Transcript Grade Report (`gradereport_transcript`)
 
-**Updated:** 12/08/2026
+**Updated:** 12/08/2026 (v1.0.47 deployed to production the same day)
 
 This is a Moodle LMS plugin only. It is not part of cor4edu-sms (the Student Management System).
 
@@ -42,9 +42,14 @@ When the site moves to Moodle 5.1 or later, the docroot moves to `/public` and t
      download the zip.
    - Plugin tables: cPanel > phpMyAdmin > the Moodle database > export the tables whose names end in
      `gradereport_transcript_*` (SQL). Moodle's own automated backups are off on this site, so this export
-     is the database backup.
+     is the database backup. On 12/08/2026 phpMyAdmin opened from a WHM-created cPanel session refused its
+     temporary `cpses_` MySQL user ("Access denied"); the supported fallback is cPanel > Backup > Download a
+     MySQL Database Backup (the whole database, about 1 GB on the server).
 5. **Upload the changed files** in cPanel File Manager to the same paths under the plugin folder,
    overwriting the old files. `config.php` and `moodledata` are never touched.
+   If the files are written through cPanel's UAPI (`Fileman/save_file_content`) from a browser script, send
+   the body as `URLSearchParams` (application/x-www-form-urlencoded), never `FormData`: multipart form data
+   turns every LF into CRLF. After any upload, compare each server file's SHA-256 with `git show <commit>:<file>`.
 6. **Run the upgrade from the browser.** Site administration > Notifications shows the plugin's new version;
    click "Upgrade Moodle database now". Never run a CLI upgrade.
 7. **Purge caches.** Site administration > Development > Purge caches > Purge all caches.
