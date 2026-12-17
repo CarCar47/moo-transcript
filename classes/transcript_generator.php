@@ -364,28 +364,47 @@ class gradereport_transcript_generator {
         }
 
         $gradevalue = $gradegrade->finalgrade;
-        $gradeletter = null;
-        $gradepercentage = null;
-
-        // Convert numeric grade to letter grade.
-        $gradeletter = grade_format_gradevalue(
-            $gradevalue,
-            $gradeitem,
-            true,
-            GRADE_DISPLAY_TYPE_LETTER
-        );
-
-        // Calculate percentage.
-        if ($gradeitem->grademax > 0) {
-            $gradepercentage = (($gradevalue - $gradeitem->grademin) /
-                               ($gradeitem->grademax - $gradeitem->grademin)) * 100;
-        }
+        list($gradeletter, $gradepercentage) = $this->format_aggregate_grade($gradeitem, $gradegrade, $gradevalue);
 
         return (object)[
             'gradevalue' => $gradevalue,
             'gradeletter' => $gradeletter,
             'gradepercentage' => $gradepercentage,
         ];
+    }
+
+    /**
+     * v1.0.50: Letter and percentage of a category or course total, out of the student's own range.
+     *
+     * For an aggregate item (category total, course total) Moodle stores each student's own min and max on
+     * the grade_grade (rawgrademin/rawgrademax): with Natural aggregation and "Exclude empty grades", items the
+     * student has no grade in are left out of that student's maximum. Moodle's own user report formats such a
+     * grade against grade_grade::get_grade_min()/get_grade_max() (grade/report/user/classes/report/user.php),
+     * not against the grade item's full range. Before v1.0.50 the transcript used the item's full range, so a
+     * student with ungraded items got a lower percentage and letter than the gradebook shows.
+     *
+     * @param \grade_item $gradeitem The aggregate grade item
+     * @param \grade_grade $gradegrade The student's grade for it
+     * @param float $gradevalue The student's final grade
+     * @return array [letter, percentage or null]
+     */
+    protected function format_aggregate_grade(\grade_item $gradeitem, \grade_grade $gradegrade, float $gradevalue): array {
+        $grademin = (float)$gradegrade->get_grade_min();
+        $grademax = (float)$gradegrade->get_grade_max();
+
+        // Format against a copy of the item carrying the student's range, as the user report does.
+        $displayitem = clone $gradeitem;
+        $displayitem->grademin = $grademin;
+        $displayitem->grademax = $grademax;
+
+        $gradeletter = grade_format_gradevalue($gradevalue, $displayitem, true, GRADE_DISPLAY_TYPE_LETTER);
+
+        $gradepercentage = null;
+        if ($grademax > $grademin) {
+            $gradepercentage = (($gradevalue - $grademin) / ($grademax - $grademin)) * 100;
+        }
+
+        return [$gradeletter, $gradepercentage];
     }
 
     /**
@@ -490,18 +509,26 @@ class gradereport_transcript_generator {
                             ]);
 
                             if ($gradeitem) {
-                                // Get letter grade using Moodle's grade formatter.
-                                $gradeletter = grade_format_gradevalue(
-                                    $gradevalue,
-                                    $gradeitem,
-                                    true,
-                                    GRADE_DISPLAY_TYPE_LETTER
-                                );
-
-                                // Calculate percentage.
-                                if ($gradeitem->grademax > 0) {
-                                    $gradepercentage = (($gradevalue - $gradeitem->grademin) /
-                                                       ($gradeitem->grademax - $gradeitem->grademin)) * 100;
+                                // v1.0.50: letter and percentage out of the student's own range (the course
+                                // total is an aggregate item, see format_aggregate_grade()).
+                                $coursegradegrade = \grade_grade::fetch([
+                                    'itemid' => $gradeitem->id,
+                                    'userid' => $this->userid,
+                                ]);
+                                if ($coursegradegrade) {
+                                    list($gradeletter, $gradepercentage) =
+                                        $this->format_aggregate_grade($gradeitem, $coursegradegrade, (float)$gradevalue);
+                                } else {
+                                    $gradeletter = grade_format_gradevalue(
+                                        $gradevalue,
+                                        $gradeitem,
+                                        true,
+                                        GRADE_DISPLAY_TYPE_LETTER
+                                    );
+                                    if ($gradeitem->grademax > $gradeitem->grademin) {
+                                        $gradepercentage = (($gradevalue - $gradeitem->grademin) /
+                                                           ($gradeitem->grademax - $gradeitem->grademin)) * 100;
+                                    }
                                 }
                             }
                         }
