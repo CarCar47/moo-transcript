@@ -672,6 +672,42 @@ function xmldb_gradereport_transcript_upgrade($oldversion) {
         upgrade_plugin_savepoint(true, 2025110114, 'gradereport', 'transcript');
     }
 
+    // v1.0.49: Correct category mappings whose stored courseid is not the course the category belongs to.
+    // Before v1.0.49 the add form saved the course chosen in its course list, independent of the category
+    // chosen, so a mapping could point at a category in one course while storing another course; every
+    // grade for it then printed "N/A". Each such mapping takes its category's course. A mapping whose
+    // corrected values already exist as another row is left as it is (the unique index would refuse it).
+    if ($oldversion < 2025110116) {
+
+        $sql = "SELECT m.id, m.programid, m.categoryid, m.courseid, gc.courseid AS categorycourseid
+                  FROM {gradereport_transcript_courses} m
+                  JOIN {grade_categories} gc ON gc.id = m.categoryid
+                 WHERE m.mappingtype = :mappingtype
+                   AND m.categoryid > 0
+                   AND gc.courseid <> m.courseid";
+        $mismatched = $DB->get_records_sql($sql, ['mappingtype' => 'category']);
+
+        foreach ($mismatched as $row) {
+            $duplicate = $DB->record_exists('gradereport_transcript_courses', [
+                'programid' => $row->programid,
+                'courseid' => $row->categorycourseid,
+                'mappingtype' => 'category',
+                'categoryid' => $row->categoryid,
+            ]);
+            if ($duplicate) {
+                continue;
+            }
+            $DB->update_record('gradereport_transcript_courses', (object)[
+                'id' => $row->id,
+                'courseid' => $row->categorycourseid,
+                'timemodified' => time(),
+            ]);
+        }
+
+        // Transcript savepoint reached.
+        upgrade_plugin_savepoint(true, 2025110116, 'gradereport', 'transcript');
+    }
+
     return true;
 }
 

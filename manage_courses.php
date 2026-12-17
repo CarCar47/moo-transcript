@@ -159,6 +159,15 @@ if ($programid) {
             // Form submitted.
             $data = $mappingform->get_data();
             if ($data) {
+                // v1.0.49: A category mapping is saved with the course the category belongs to. The form's
+                // course list and category list are independent, so the course chosen in the list could
+                // differ from the category's course; that stored mismatch made every grade print "N/A".
+                if (isset($data->mappingtype) && $data->mappingtype === 'category' && !empty($data->categoryid)) {
+                    $gradecategory = $DB->get_record('grade_categories', ['id' => $data->categoryid], 'id, courseid',
+                        MUST_EXIST);
+                    $data->courseid = (int)$gradecategory->courseid;
+                }
+
                 // Check if mapping already exists.
                 $existing = $DB->get_record('gradereport_transcript_courses', [
                     'programid' => $data->programid,

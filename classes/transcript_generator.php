@@ -321,11 +321,21 @@ class gradereport_transcript_generator {
             return null; // No actual gradeable activities in this category - return null to display as "N/A".
         }
 
+        // v1.0.49: The grade item is looked up in the course the category belongs to, read from the
+        // category itself, never from the mapping's stored courseid. Mappings saved before v1.0.49 could
+        // store a different course than the category's (the add form's course list and category list
+        // were independent), and then every grade printed "N/A".
+        $category = $DB->get_record('grade_categories', ['id' => $mapping->categoryid], 'id, courseid');
+        if (!$category) {
+            return null; // Category no longer exists.
+        }
+        $categorycourseid = (int)$category->courseid;
+
         // Fetch the category's grade item.
         $gradeitem = \grade_item::fetch([
             'itemtype' => 'category',
             'iteminstance' => $mapping->categoryid,
-            'courseid' => $mapping->courseid
+            'courseid' => $categorycourseid
         ]);
 
         if (!$gradeitem) {
@@ -334,12 +344,12 @@ class gradereport_transcript_generator {
 
         // Check if grade needs recalculation.
         if ($gradeitem->needsupdate) {
-            grade_regrade_final_grades($mapping->courseid);
+            grade_regrade_final_grades($categorycourseid);
             // Re-fetch after recalculation.
-            $gradeitem = grade_item::fetch([
+            $gradeitem = \grade_item::fetch([
                 'itemtype' => 'category',
                 'iteminstance' => $mapping->categoryid,
-                'courseid' => $mapping->courseid
+                'courseid' => $categorycourseid
             ]);
         }
 
